@@ -26,7 +26,7 @@ export function showTitle(game) {
   return new Promise((resolve) => {
     const save = loadSave();
     const root = el("div", "screen title-screen");
-    root.append(el("p", "version-tag", "v7"));
+    root.append(el("p", "version-tag", "v8"));
     root.append(el("h1", "logo title-logo", "Ovalis"));
     root.append(el("p", "press-a", "Appuie sur A"));
     const box = el("div", "title-menu");

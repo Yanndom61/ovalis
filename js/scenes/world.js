@@ -2,7 +2,7 @@
 
 import { getMap, tileAt, isSolid } from "../data/maps.js";
 import { cellOf, drawMap, cameraFor } from "../render/world.js";
-import { drawProp } from "../render/sprites.js";
+import { drawGrassOverLegs, drawProp } from "../render/sprites.js";
 import { drawPerson } from "../render/actors.js";
 import { heroAppearance } from "../core/state.js";
 import { smooth, lerp } from "../core/util.js";
@@ -255,7 +255,13 @@ export class World {
     const sprites = [];
     const hero = heroAppearance(this.game.state.hero, this.dir);
     hero.frame = this.move ? this.walkFrame : 0;
-    sprites.push({ y: pos.y, draw: () => drawPerson(ctx, hero, pos.x - cam.x, pos.y - cam.y, 1) });
+    sprites.push({
+      y: pos.y,
+      draw: () => {
+        drawPerson(ctx, hero, pos.x - cam.x, pos.y - cam.y, 1);
+        drawGrassOverLegs(ctx, this.map, cam, cellOf(this.map), pos.x, pos.y);
+      },
+    });
     for (const a of Object.values(this.actors)) {
       const p = this.drawXY(a.x, a.y, a.moving);
       const sprite = { ...a.ref.sprite, dir: a.dir, frame: a.moving ? this.time * 10 : 0 };
@@ -263,7 +269,8 @@ export class World {
         y: p.y,
         draw: () => {
           drawPerson(ctx, sprite, p.x - cam.x, p.y - cam.y, 1);
-          if (this.exclaim === a.ref.id) this.mark(ctx, p.x - cam.x, p.y - cam.y - 52);
+          drawGrassOverLegs(ctx, this.map, cam, cellOf(this.map), p.x, p.y);
+          if (this.exclaim === a.ref.id) this.mark(ctx, p.x - cam.x, p.y - cam.y - 148);
         },
       });
     }

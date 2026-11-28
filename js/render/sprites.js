@@ -389,10 +389,67 @@ export function drawPersonSprite(ctx, person, x, y) {
     skin: person.skin || "#e8b48a",
     eye: person.eyes || "#2f5f8a",
   });
-  const h = person.pixelHeight || 90;
+  const h = person.pixelHeight || 156;
   const w = Math.round(base.width * (h / base.height));
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 6), w, h);
+  ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 4), w, h);
+}
+
+/** Hautes herbes dessinées par-dessus les jambes, comme dans Rubis. */
+export function drawGrassOverLegs(ctx, map, cam, tileSize, footX, footY) {
+  const img = map.image && getImage(map.image);
+  if (!img || !map.w || !map.h) return;
+  const cellX = Math.floor(footX / tileSize);
+  const cellY = Math.floor(footY / tileSize);
+  let near = false;
+  for (let y = cellY - 1; y <= cellY + 1 && !near; y++) {
+    for (let x = cellX - 1; x <= cellX + 1; x++) {
+      if (tileAt(map, x, y) === "t") { near = true; break; }
+    }
+  }
+  if (!near || tileAt(map, cellX, cellY) !== "t") return;
+  const srcW = img.width / map.w;
+  const srcH = img.height / map.h;
+  const cover = 0.72;
+  const heroH = 156;
+  const screenFootX = footX - cam.x;
+  const screenFootY = footY - cam.y;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(
+    screenFootX - heroH * 0.42,
+    screenFootY - heroH * 0.5,
+    heroH * 0.84,
+    heroH * 0.52,
+  );
+  ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+  for (let y = cellY - 1; y <= cellY + 1; y++) {
+    for (let x = cellX - 1; x <= cellX + 1; x++) {
+      if (tileAt(map, x, y) !== "t") continue;
+      const cut = 1 - cover;
+      ctx.drawImage(
+        img,
+        x * srcW,
+        y * srcH + srcH * cut,
+        srcW,
+        srcH * cover,
+        Math.round(x * tileSize - cam.x),
+        Math.round(y * tileSize - cam.y + tileSize * cut),
+        tileSize,
+        Math.ceil(tileSize * cover),
+      );
+    }
+  }
+  const band = timeBand();
+  if (!map.indoors && band === "evening") {
+    ctx.fillStyle = "rgba(190, 90, 30, 0.18)";
+    ctx.fillRect(screenFootX - heroH, screenFootY - heroH, heroH * 2, heroH);
+  } else if (!map.indoors && band === "night") {
+    ctx.fillStyle = "rgba(4, 8, 28, 0.62)";
+    ctx.fillRect(screenFootX - heroH, screenFootY - heroH, heroH * 2, heroH);
+  }
+  ctx.restore();
 }
 
 export function drawCreatureSprite(ctx, source, opt = {}) {

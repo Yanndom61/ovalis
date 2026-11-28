@@ -2,7 +2,7 @@
 
 export const PAINTED = {
   valclair: {
-    cell: 60,
+    cell: 80,
     image: "./assets/maps/valclair.png",
     rows: [
     "################################",
@@ -35,7 +35,7 @@ export const PAINTED = {
     ],
   },
   sentier: {
-    cell: 60,
+    cell: 80,
     image: "./assets/maps/sentier.png",
     rows: [
     "####.###.######dd...############",
@@ -65,7 +65,7 @@ export const PAINTED = {
     ],
   },
   lab: {
-    cell: 60,
+    cell: 48,
     image: "./assets/maps/lab.png",
     rows: [
     "################################",

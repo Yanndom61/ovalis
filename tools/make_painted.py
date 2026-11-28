@@ -260,7 +260,9 @@ def mask_of(frame, beret=False):
     eye_band[face_y0:face_y1, :] = True
     eye = eye & eye_band & ~hair
     if beret:
-        beret_y = top + int((bot - top) * 0.17)
+        beret_y = top + int((bot - top) * 0.26)
+        yellow = (r > 180) & (g > 140) & (b < 90)
+        hair[yellow] = False
         hair[:beret_y, :] = False
     mask[:, :, 0] = np.where(hair, 255, 0)
     mask[:, :, 1] = np.where(skin & ~hair, 255, 0)
@@ -305,7 +307,87 @@ def recolor_clothes(frame, kind):
         paint(teal & ~goggles, (32, 34, 40))
         paint(scarf, (168, 72, 210))
     out[:, :, :3] = rgb.astype(np.uint8)
-    return out
+    return shape_cast(out, kind)
+
+
+def shape_cast(frame, kind):
+    """Silhouettes différentes : béret et jupe, manteau long, pics et écharpe."""
+    rgb = frame[:, :, :3].astype(np.int16)
+    a = frame[:, :, 3].copy()
+    h, w = a.shape
+    ys, xs = np.where(a > 128)
+    if len(ys) == 0 or kind not in ("heroine", "professor", "rival"):
+        frame[:, :, 3] = a
+        return frame
+    top, bot = int(ys.min()), int(ys.max())
+    span = max(1, bot - top)
+    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    shorts = (a > 128) & (r > 145) & (g > 110) & (b < 170) & (r > b + 8) & (g > b - 10)
+    shorts = shorts & (np.arange(h)[:, None] > top + span * 0.52)
+    if kind == "heroine":
+        rgb[:, :, 0] = np.where(shorts, 236, rgb[:, :, 0])
+        rgb[:, :, 1] = np.where(shorts, 228, rgb[:, :, 1])
+        rgb[:, :, 2] = np.where(shorts, 214, rgb[:, :, 2])
+        hem = shorts & (np.arange(h)[:, None] > top + span * 0.68)
+        rgb[:, :, 0] = np.where(hem, 214, rgb[:, :, 0])
+        rgb[:, :, 1] = np.where(hem, 108, rgb[:, :, 1])
+        rgb[:, :, 2] = np.where(hem, 36, rgb[:, :, 2])
+        # Jupe un peu plus large que le short.
+        for y in range(top + int(span * 0.55), bot):
+            row = np.where(a[y] > 128)[0]
+            if len(row) < 4:
+                continue
+            for x in (int(row.min()) - 1, int(row.min()) - 2, int(row.max()) + 1, int(row.max()) + 2):
+                if 0 <= x < w and a[y, x] < 40:
+                    a[y, x] = 255
+                    rgb[y, x] = (232, 220, 206) if y < top + span * 0.7 else (214, 108, 36)
+        # Béret plus net, qui couvre les lunettes.
+        beret = (a > 40) & (np.arange(h)[:, None] < top + span * 0.22)
+        rgb[:, :, 0] = np.where(beret, 236, rgb[:, :, 0])
+        rgb[:, :, 1] = np.where(beret, 186, rgb[:, :, 1])
+        rgb[:, :, 2] = np.where(beret, 32, rgb[:, :, 2])
+    elif kind == "professor":
+        rgb[:, :, 0] = np.where(shorts, 36, rgb[:, :, 0])
+        rgb[:, :, 1] = np.where(shorts, 104, rgb[:, :, 1])
+        rgb[:, :, 2] = np.where(shorts, 64, rgb[:, :, 2])
+        # Cheveux plus longs sur les côtés.
+        hair = (a > 128) & (b > r + 8) & (b > g - 10) & (r < 120) & (np.arange(h)[:, None] < top + span * 0.4)
+        for side in ("left", "right"):
+            cols = np.where(hair.any(axis=0))[0]
+            if len(cols) == 0:
+                break
+            x = int(cols.min() if side == "left" else cols.max())
+            y0 = int(np.where(hair[:, x])[0].max())
+            for dy in range(1, 16):
+                y = y0 + dy
+                if y >= h:
+                    break
+                for dx in (0, 1 if side == "right" else -1):
+                    xx = x + dx
+                    if 0 <= xx < w and a[y, xx] < 200:
+                        a[y, xx] = 255
+                        rgb[y, xx] = (48, 58, 96)
+    elif kind == "rival":
+        rgb[:, :, 0] = np.where(shorts, 28, rgb[:, :, 0])
+        rgb[:, :, 1] = np.where(shorts, 30, rgb[:, :, 1])
+        rgb[:, :, 2] = np.where(shorts, 36, rgb[:, :, 2])
+        # Pics au-dessus de la tête, dans la marge du cadre.
+        cols = np.where((a > 128).any(axis=0))[0]
+        if len(cols):
+            cx = int((cols.min() + cols.max()) / 2)
+            for dx, peak in ((-8, 7), (0, 10), (8, 7)):
+                for i in range(peak):
+                    y = top - i
+                    if y < 0:
+                        break
+                    for dx2 in range(-1, 2):
+                        x = cx + dx + dx2
+                        if 0 <= x < w and i < peak - abs(dx2):
+                            a[y, x] = 255
+                            rgb[y, x] = (36, 44, 86)
+    frame[:, :, :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+    frame[:, :, 3] = a
+    return frame
 
 
 def write_people(sheet):
@@ -347,7 +429,7 @@ def write_people(sheet):
 
 
 def write_js(town, route, lab):
-    def block(name, image, rows, warps):
+    def block(name, image, rows, warps, cell):
         lines = ",\n".join(f'    "{row}"' for row in rows)
         wlines = ",\n".join(
             "    { x: %d, y: %d, to: %r, tx: %d, ty: %d, dir: %r }" % (
@@ -356,7 +438,7 @@ def write_js(town, route, lab):
         )
         return (
             f"  {name}: {{\n"
-            f"    cell: 60,\n"
+            f"    cell: {cell},\n"
             f"    image: \"{image}\",\n"
             f"    rows: [\n{lines}\n    ],\n"
             f"    warps: [\n{wlines}\n    ],\n"
@@ -386,9 +468,9 @@ def write_js(town, route, lab):
         "/** Grilles de marche posées sur les cartes peintes. Généré par tools/make_painted.py. */\n\n"
         "export const PAINTED = {\n"
         + ",\n".join([
-            block("valclair", "./assets/maps/valclair.png", town, town_warps),
-            block("sentier", "./assets/maps/sentier.png", route, route_warps),
-            block("lab", "./assets/maps/lab.png", lab, lab_warps),
+            block("valclair", "./assets/maps/valclair.png", town, town_warps, 80),
+            block("sentier", "./assets/maps/sentier.png", route, route_warps, 80),
+            block("lab", "./assets/maps/lab.png", lab, lab_warps, 48),
         ])
         + "\n};\n"
     )
