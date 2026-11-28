@@ -12,6 +12,9 @@ import {
 } from "./scenes/menus.js";
 import { el, fitCanvas, toast } from "./ui.js";
 import { drawCreature } from "./render/creature.js";
+import { drawBattleBg, loadAllAssets } from "./render/sprites.js";
+import { essaiIntro, noteStep } from "./demo.js";
+import { setHour } from "./core/clock.js";
 import { STARTERS } from "./data/creatures.js";
 
 const CPS = { lent: 22, normal: 46, rapide: 85, instant: 100000 };
@@ -63,6 +66,22 @@ class Game {
     const busy = this.modals.length > 0 || this.mode === "battle" || !!this.world?.locked;
     this.app.classList.toggle("menu-open", busy);
     this.audio.setEnabled(!!s.sound);
+    this.applyControlButtons();
+  }
+
+  applyControlButtons() {
+    const c = this.settings.controls;
+    if (!c) return;
+    const place = (id, spec) => {
+      const node = document.getElementById(id);
+      if (!node || !spec) return;
+      node.style.right = `${spec.right}px`;
+      node.style.bottom = `${spec.bottom}px`;
+      node.style.width = `${spec.size}px`;
+      node.style.height = `${spec.size}px`;
+    };
+    place("btn-a", c.a);
+    place("btn-b", c.b);
   }
 
   persistSettings() {
@@ -113,6 +132,7 @@ class Game {
   }
 
   async boot() {
+    await loadAllAssets();
     this.audio.play("title");
     this.applyChrome();
     while (!this.leaving) {
@@ -131,6 +151,7 @@ class Game {
         this.mode = "title";
         if (!hero) continue;
         this.state = freshState(hero, this.menuSettings);
+        if (globalThis.OVALIS_TEST) this.state.flags.essai = true;
         this.menuSettings = this.state.settings;
         await this.enterWorld(true);
       } else if (choice === "continue") {
@@ -178,26 +199,34 @@ class Game {
     }
   }
 
+  noteStep() { noteStep(this); }
+
   async playIntro() {
+    if (this.state.flags.essai) {
+      await essaiIntro(this);
+      this.state.flags.introDone = true;
+      this.save();
+      return;
+    }
     const name = this.state.hero.name;
-    await this.say("Professeure Ardent", `Bonjour ${name}. Je suis Solène Ardent. Bienvenue dans mon laboratoire, à Valclair.`);
-    await this.say("Professeure Ardent", "Ici, sur le continent Ovalis, des compagnons vivent à nos côtés. Chacun a un talent : le feu, l'eau, la plante, et beaucoup d'autres.");
-    await this.say("Professeure Ardent", "Tu pars en voyage. Choisis d'abord un compagnon. Il va grandir avec toi.");
+    await this.say("Professeure Astralis", `Bonjour ${name}. Je suis Séléné Astralis. Bienvenue dans mon laboratoire, à Valclair.`);
+    await this.say("Professeure Astralis", "Ici, sur le continent Ovalis, des compagnons vivent à nos côtés. Chacun a un talent : le feu, l'eau, la plante, et beaucoup d'autres.");
+    await this.say("Professeure Astralis", "Tu pars en voyage. Choisis d'abord un compagnon. Il va grandir avec toi.");
     if (!this.state.flags.gotStarter) {
       const id = await chooseStarter(this);
       const creature = createCreature(id, 5);
       receiveCreature(this.state, creature);
       this.state.flags.gotStarter = id;
-      await this.say("Professeure Ardent", `${creatureName(creature)} a l'air ravi de te suivre !`);
+      await this.say("Professeure Astralis", `${creatureName(creature)} a l'air ravi de te suivre !`);
       giveItem(this.state, "ovalune", 5);
       giveItem(this.state, "goutte", 3);
-      await this.say("Professeure Ardent", "Prends ces Ovalunes. Pendant un combat, elles servent à inviter un compagnon sauvage dans ton équipe.");
-      await this.say("Professeure Ardent", "Et ces Gouttes vives : elles rendent 30 PV.");
+      await this.say("Professeure Astralis", "Prends ces Ovalunes. Pendant un combat, elles servent à inviter un compagnon sauvage dans ton équipe.");
+      await this.say("Professeure Astralis", "Et ces Gouttes vives : elles rendent 30 PV.");
     }
-    await this.say("Professeure Ardent", "Si ton équipe est fatiguée, va au Relais Vital, le bâtiment à l'ouest. La boutique est à l'est.");
-    await this.say("Professeure Ardent", "Au sud, le Sentier des Roseaux mène à Portbrume. Des dresseurs y marchent : s'ils te voient, ils viennent vers toi.");
-    await this.say("Professeure Ardent", "Le bouton A sert à parler et à confirmer. Le bouton B ouvre le menu. Ta partie s'enregistre toute seule sur ce téléphone.");
-    await this.say("Professeure Ardent", `Bonne route, ${name}.`);
+    await this.say("Professeure Astralis", "Si ton équipe est fatiguée, va au Relais Vital, le bâtiment à l'ouest. La boutique est à l'est.");
+    await this.say("Professeure Astralis", "Au sud, le Sentier des Roseaux mène à Portbrume. Des dresseurs y marchent : s'ils te voient, ils viennent vers toi.");
+    await this.say("Professeure Astralis", "Le bouton A sert à parler et à confirmer. Le bouton B ouvre le menu. Ta partie s'enregistre toute seule sur ce téléphone.");
+    await this.say("Professeure Astralis", `Bonne route, ${name}.`);
     this.state.flags.introDone = true;
     this.save();
   }
@@ -218,25 +247,26 @@ class Game {
   }
 
   async startWild(forced) {
-    if (this.inBattle) return;
-    if (!this.state.party.some((c) => c.currentHp > 0)) return;
+    if (this.inBattle) return { result: "busy" };
+    if (!this.state.party.some((c) => c.currentHp > 0)) return { result: "lose" };
     const table = this.world.map.encounters?.table;
-    if (!table && !forced) return;
+    if (!table && !forced) return { result: "busy" };
     const foe = forced || rollEncounterTable(table);
     this.inBattle = true;
     this.world.locked = true;
     if (this.settings.sound) this.audio.play("battle");
     const result = await runBattle(this, { kind: "wild", foes: [foe] });
     this.inBattle = false;
-    this.world.locked = false;
+    this.world.locked = !!this.demoBusy;
     if (this.settings.sound) this.audio.play(this.world.map.music);
     this.save();
     if (result.result === "lose") await this.whiteout();
+    return result;
   }
 
-  async startTrainer(trainer) {
-    if (this.inBattle) return;
-    if (this.state.flags.trainers[trainer.id]) return;
+  async startTrainer(trainer, extra = {}) {
+    if (this.inBattle) return { result: "busy" };
+    if (this.state.flags.trainers[trainer.id]) return { result: "win" };
     if (!this.state.party.some((c) => c.currentHp > 0)) {
       await this.say(null, "Tes compagnons sont K.O. Passe au Relais Vital.");
       return;
@@ -245,9 +275,9 @@ class Game {
     this.inBattle = true;
     this.world.locked = true;
     if (this.settings.sound) this.audio.play("battle");
-    const result = await runBattle(this, { kind: "trainer", foes, trainer });
+    const result = await runBattle(this, { kind: "trainer", foes, trainer, giant: !!extra.giant });
     this.inBattle = false;
-    this.world.locked = false;
+    this.world.locked = !!this.demoBusy;
     if (result.result === "win" && this.settings.sound) {
       this.audio.play("win");
       await this.wait(1.2);
@@ -255,6 +285,7 @@ class Game {
     if (this.settings.sound) this.audio.play(this.world.map.music);
     this.save();
     if (result.result === "lose") await this.whiteout();
+    return result;
   }
 
   async whiteout() {
@@ -344,7 +375,7 @@ class Game {
     if (!host) root.append(panel);
     else panel.replaceChildren();
     if (title) panel.append(el("h2", null, title));
-    const list = el("div", "menu-list" + (opts.columns === 2 ? " cols-2" : ""));
+    const list = el("div", "menu-list" + (opts.columns === 2 ? " cols-2" : "") + (opts.listClass ? " " + opts.listClass : ""));
     panel.append(list);
     if (!host) this.ui.append(root);
     let focus = Math.max(0, items.findIndex((item) => !item.disabled));
@@ -460,8 +491,9 @@ class Game {
   render() {
     const { ctx, w, h } = fitCanvas(this.view);
     if (this.mode === "battle") {
-      drawArena(ctx, w, h, this.time);
-      if (this.battle) drawBattle(this.battle, this.time);
+      drawBattleBg(ctx, w, h, this.world.map?.id);
+      if (this.battle?.paint) this.battle.paint();
+      else if (this.battle) drawBattle(this.battle);
     } else if (this.mode === "world" && this.world.map) {
       this.world.render(ctx, w, h);
     } else if (this.mode === "create") {
@@ -551,7 +583,7 @@ function drawArena(ctx, w, h, time) {
 const game = new Game();
 game.boot();
 
-if ("serviceWorker" in navigator) {
+if (!globalThis.OVALIS_TEST && location.protocol !== "file:" && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   });
@@ -571,7 +603,7 @@ requestAnimationFrame(frame);
 
 window.__ovalis = {
   game,
-  /** Pour les essais : la prochaine herbe déclenche un combat. */
+  setHour,
   encounter(species, level = 3) {
     game.forceEncounter = false;
     const foe = createCreature(species, level);

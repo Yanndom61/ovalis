@@ -2,7 +2,7 @@
  * Met le jeu en mémoire sur le téléphone pour qu'il s'ouvre sans internet
  * après la première visite.
  */
-const CACHE = "ovalis-step1-v1";
+const CACHE = "ovalis-step1-v2";
 
 const PRECACHE = [
   "./",
@@ -29,6 +29,11 @@ const PRECACHE = [
   "./js/scenes/battle.js",
   "./js/scenes/menus.js",
   "./js/scenes/world.js",
+  "./js/scenes/duo.js",
+  "./js/demo.js",
+  "./js/core/clock.js",
+  "./js/data/statuses.js",
+  "./js/render/sprites.js",
   "./fonts/AtkinsonHyperlegible-Regular.woff2",
   "./fonts/AtkinsonHyperlegible-Bold.woff2",
   "./icons/icon-192.png",

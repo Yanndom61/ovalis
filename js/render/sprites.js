@@ -1,0 +1,232 @@
+/** Sprites pixel : même taille, agrandis sans flou. */
+
+import { SPECIES_ORDER } from "../data/creatures.js";
+import { battlePlace, timeBand } from "../core/clock.js";
+
+const images = new Map();
+
+function embedded() {
+  return globalThis.OVALIS_EMBEDDED || {};
+}
+
+export function assetUrl(path) {
+  return embedded()[path] || path;
+}
+
+function loadOne(path) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = assetUrl(path);
+  });
+}
+
+const CASTS = ["hero", "heroine", "professor", "rival"];
+const DIRS = ["down", "left", "right", "up"];
+const PLACES = ["grass", "town", "water", "cave", "indoor"];
+const BANDS = ["day", "evening", "night"];
+
+const TILES = {
+  grass: 0, grass2: 1, flowers: 2, path: 3, tall: 4, water: 5, tree: 6,
+  roofRed: 7, roofBlue: 8, wall: 9, door: 10, doorBlue: 11,
+  floor: 12, floor2: 13, counter: 14, sign: 15, pc: 16, bed: 17, fountain: 18,
+};
+
+export async function loadAllAssets() {
+  const paths = ["./assets/tiles/tileset.png"];
+  for (const id of SPECIES_ORDER) {
+    paths.push(`./assets/creatures/${id}-front.png`, `./assets/creatures/${id}-back.png`);
+  }
+  for (const cast of CASTS) {
+    for (const dir of DIRS) {
+      paths.push(`./assets/people/${cast}-${dir}-0.png`, `./assets/people/${cast}-${dir}-1.png`, `./assets/people/${cast}-${dir}-mask.png`);
+    }
+  }
+  for (const place of PLACES) {
+    for (const band of BANDS) paths.push(`./assets/battle/${place}-${band}.png`);
+  }
+  await Promise.all(paths.map(async (path) => {
+    const img = await loadOne(path);
+    if (img) images.set(path, img);
+  }));
+}
+
+export function getImage(path) {
+  return images.get(path) || null;
+}
+
+function blit(ctx, img, dx, dy, dw, dh, sx = 0, sy = 0, sw = img?.width, sh = img?.height) {
+  if (!img) return;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
+function tileIndex(code, x, y) {
+  const h = (x * 3 + y) % 2;
+  switch (code) {
+    case ",": return TILES.flowers;
+    case "p": return TILES.path;
+    case "t": return TILES.tall;
+    case "w": return TILES.water;
+    case "#": return TILES.grass;
+    case "r": return TILES.roofRed;
+    case "R": return TILES.roofBlue;
+    case "L": return TILES.wall;
+    case "b": return TILES.wall;
+    case "d": return x > 14 ? TILES.doorBlue : TILES.door;
+    case "f": return h ? TILES.floor2 : TILES.floor;
+    case "c": return TILES.counter;
+    case "s": return TILES.sign;
+    case "k": return TILES.pc;
+    case "m": return TILES.bed;
+    case "o": return TILES.fountain;
+    default: return h ? TILES.grass2 : TILES.grass;
+  }
+}
+
+export function drawWorld(ctx, map, cam, viewW, viewH, tileSize, now) {
+  const sheet = getImage("./assets/tiles/tileset.png");
+  if (!sheet) return false;
+  const band = timeBand();
+  const x0 = Math.max(0, Math.floor(cam.x / tileSize) - 1);
+  const y0 = Math.max(0, Math.floor(cam.y / tileSize) - 1);
+  const x1 = Math.min(map.w - 1, Math.ceil((cam.x + viewW) / tileSize) + 1);
+  const y1 = Math.min(map.h - 1, Math.ceil((cam.y + viewH) / tileSize) + 1);
+  ctx.imageSmoothingEnabled = false;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const index = tileIndex(map.tiles[y][x], x, y);
+      blit(ctx, sheet, x * tileSize - cam.x, y * tileSize - cam.y, tileSize, tileSize, index * 16, 0, 16, 16);
+    }
+  }
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (map.tiles[y][x] !== "#") continue;
+      blit(ctx, sheet, x * tileSize - cam.x - 12, y * tileSize - cam.y - 26, tileSize + 24, tileSize + 18, TILES.tree * 16, 0, 16, 16);
+    }
+  }
+  if (band === "evening") {
+    ctx.fillStyle = "rgba(190, 90, 30, 0.2)";
+    ctx.fillRect(0, 0, viewW, viewH);
+  } else if (band === "night") {
+    ctx.fillStyle = "rgba(6, 10, 28, 0.5)";
+    ctx.fillRect(0, 0, viewW, viewH);
+    ctx.fillStyle = "#e4ff7a";
+    for (let i = 0; i < 16; i++) {
+      const fx = (i * 83 + Math.floor(now * 18)) % Math.max(1, viewW);
+      const fy = (i * 47 + Math.floor(now * 11)) % Math.max(1, viewH);
+      ctx.fillRect(fx, fy, 2, 2);
+    }
+  }
+  if (map.id === "valclair") {
+    ctx.fillStyle = "#1c140c";
+    ctx.font = "700 14px Atkinson Hyperlegible, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("LABO ASTRALIS", 11 * tileSize - cam.x + tileSize / 2, 2.2 * tileSize - cam.y);
+  }
+  return true;
+}
+
+export function drawBattleBg(ctx, w, h, mapId) {
+  const img = getImage(`./assets/battle/${battlePlace(mapId)}-${timeBand()}.png`);
+  ctx.imageSmoothingEnabled = false;
+  if (!img) {
+    ctx.fillStyle = "#6aaa48";
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+  ctx.drawImage(img, 0, 0, w, h);
+}
+
+const recolorCache = new Map();
+
+function hex(h) {
+  const s = String(h || "#888888").replace("#", "");
+  return [parseInt(s.slice(0, 2), 16) || 0, parseInt(s.slice(2, 4), 16) || 0, parseInt(s.slice(4, 6), 16) || 0];
+}
+
+function recolor(base, mask, key, colors) {
+  if (!base || !mask || mask.width !== base.width) return base;
+  const id = `${key}|${colors.hair}|${colors.skin}|${colors.eye}`;
+  if (recolorCache.has(id)) return recolorCache.get(id);
+  const canvas = document.createElement("canvas");
+  canvas.width = base.width;
+  canvas.height = base.height;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(base, 0, 0);
+  const mc = document.createElement("canvas");
+  mc.width = mask.width;
+  mc.height = mask.height;
+  mc.getContext("2d").drawImage(mask, 0, 0);
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const md = mc.getContext("2d").getImageData(0, 0, mask.width, mask.height).data;
+  const hair = hex(colors.hair);
+  const skin = hex(colors.skin);
+  const eye = hex(colors.eye);
+  const data = img.data;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    const lum = (data[i] * 0.3 + data[i + 1] * 0.5 + data[i + 2] * 0.2) / 255;
+    const scale = 0.5 + lum * 0.75;
+    let tgt = null;
+    if (md[i] > 140) tgt = hair;
+    else if (md[i + 1] > 140) tgt = skin;
+    else if (md[i + 2] > 140) tgt = eye;
+    if (!tgt) continue;
+    data[i] = Math.max(0, Math.min(255, tgt[0] * scale));
+    data[i + 1] = Math.max(0, Math.min(255, tgt[1] * scale));
+    data[i + 2] = Math.max(0, Math.min(255, tgt[2] * scale));
+  }
+  ctx.putImageData(img, 0, 0);
+  recolorCache.set(id, canvas);
+  return canvas;
+}
+
+export function castOf(person) {
+  if (person.cast) return person.cast;
+  if (person.clothes === "veste" || person.accessory === "beret" || person.look === "fille" || person.outfit === "jupe") return "heroine";
+  return "hero";
+}
+
+export function drawPersonSprite(ctx, person, x, y) {
+  const cast = castOf(person);
+  const dir = ["down", "up", "left", "right"].includes(person.dir) ? person.dir : "down";
+  const frame = Math.floor(Math.abs(person.frame || 0)) % 2;
+  const base = getImage(`./assets/people/${cast}-${dir}-${frame}.png`) || getImage(`./assets/people/${cast}-down-0.png`);
+  if (!base) return;
+  const mask = getImage(`./assets/people/${cast}-${dir}-mask.png`);
+  const img = recolor(base, mask, `${cast}-${dir}-${frame}`, {
+    hair: person.hair || "#1a3060",
+    skin: person.skin || "#e8b48a",
+    eye: person.eyes || "#2f5f8a",
+  });
+  const h = person.pixelHeight || 56;
+  const w = Math.round(base.width * (h / base.height));
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 6), w, h);
+}
+
+export function drawCreatureSprite(ctx, source, opt = {}) {
+  const id = typeof source === "string" ? source : (source.species || source.id);
+  if (!id) return;
+  const side = opt.side || "front";
+  const img = getImage(`./assets/creatures/${id}-${side}.png`) || getImage(`./assets/creatures/${id}-front.png`);
+  if (!img) return;
+  const size = opt.size || 96;
+  const left = Math.round((opt.x || 0) - size / 2 + (opt.lunge || 0));
+  const top = Math.round((opt.y || 0) - size);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (opt.fainted) ctx.filter = "grayscale(1) brightness(0.72)";
+  else if (opt.flash) ctx.filter = "brightness(2.6)";
+  ctx.drawImage(img, left, top, size, size);
+  ctx.filter = "none";
+  if (opt.sparks) {
+    ctx.fillStyle = opt.sparks;
+    for (let i = 0; i < 6; i++) {
+      ctx.fillRect(left + size * (0.3 + (i % 3) * 0.15), top + size * (0.35 + (i % 2) * 0.15), 3, 3);
+    }
+  }
+  ctx.restore();
+}

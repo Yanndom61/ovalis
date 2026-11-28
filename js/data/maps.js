@@ -40,8 +40,8 @@ function border(g, ch) {
   }
 }
 
-const person = (look, hairStyle, hair, skin, eyes, outfit) =>
-  ({ look, hairStyle, hair, skin, eyes, outfit });
+const person = (look, hairStyle, hair, skin, eyes, outfit, cast) =>
+  ({ look, hairStyle, hair, skin, eyes, outfit, cast });
 
 function buildValclair() {
   const g = grid(24, 20, ".");
@@ -109,7 +109,7 @@ function buildValclair() {
       { x: 11, y: 18, to: "sentier", tx: 8, ty: 1, dir: "down" },
     ],
     signs: [
-      { x: 12, y: 6, text: "Laboratoire Ardent. Ici, on étudie les compagnons d'Ovalis." },
+      { x: 12, y: 6, text: "Laboratoire Astralis. Ici, on étudie les compagnons d'Ovalis." },
       { x: 13, y: 10, text: "Herbes hautes. Avance doucement : un compagnon sauvage peut apparaître." },
       { x: 12, y: 16, text: "Sentier des Roseaux. Portbrume est tout au sud." },
     ],
@@ -149,7 +149,7 @@ function buildLab() {
   g[0][7] = "b";
   return {
     id: "lab",
-    name: "Laboratoire Ardent",
+    name: "Laboratoire Astralis",
     music: "town",
     indoors: true,
     tiles: g.map((r) => r.join("")),
@@ -169,9 +169,9 @@ function buildLab() {
     npcs: [
       {
         id: "ardent",
-        name: "Professeure Ardent",
+        name: "Professeure Astralis",
         x: 7, y: 4, dir: "down",
-        sprite: person("fille", "chignon", "#E8E8EA", "#E8B48A", "#6B4423", "blouse"),
+        sprite: person("fille", "chignon", "#d8dce2", "#e8c4a8", "#5a4632", "blouse", "professor"),
         role: "professor",
         lines: [
           "Le voyage te va bien. Reviens me voir quand tu veux : j'adore les histoires de route.",
@@ -339,13 +339,24 @@ function buildSentier() {
       { x: 6, y: 16, text: "Les dresseurs viennent vers toi s'ils te voient. Tu peux aussi leur parler." },
     ],
     interactables: [],
-    npcs: [],
+    npcs: [
+      {
+        id: "axel",
+        name: "Axel Valcor",
+        x: 6, y: 8, dir: "right",
+        sprite: person("garcon", "court", "#f7f7fb", "#f3d2b4", "#6a3e96", "cape", "rival"),
+        lines: [
+          "Je suis Axel Valcor. Cheveux blancs en pics, manteau noir, écharpe violette.",
+          "Avance sur le sentier. Je te barrerai la route.",
+        ],
+      },
+    ],
     trainers: [
       {
         id: "jules",
         name: "Jules",
         title: "Jeune dresseur",
-        x: 8, y: 12, dir: "up", sight: 4,
+        x: 4, y: 12, dir: "right", sight: 3,
         sprite: person("garcon", "court", "#1C1C1C", "#E8B48A", "#6A3E96", "casquette"),
         before: ["Je m'entraîne ici tous les jours.", "Montre-moi ton compagnon !"],
         after: ["Belle victoire. Je reste ici pour m'entraîner encore."],

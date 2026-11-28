@@ -34,6 +34,7 @@ export const STAT_LABEL = {
   spa: "Attaque spéciale",
   spd: "Défense spéciale",
   spe: "Vitesse",
+  sta: "Stabilité",
 };
 
 export function defaultSettings() {
@@ -43,6 +44,11 @@ export function defaultSettings() {
     sound: true,
     vibration: true,
     colorblind: true,
+    battleSpeed: 1,
+    controls: {
+      a: { right: 10, bottom: 10, size: 78 },
+      b: { right: 88, bottom: 78, size: 66 },
+    },
   };
 }
 
@@ -55,13 +61,33 @@ export function rollGender(ratio) {
 
 function rollIvs() {
   const iv = {};
-  for (const k of ["hp", "atk", "def", "spa", "spd", "spe"]) iv[k] = randInt(0, 31);
+  for (const k of ["hp", "atk", "def", "spa", "spd", "spe", "sta"]) iv[k] = randInt(0, 31);
   return iv;
 }
 
 export function statsOf(creature) {
   const sp = getSpecies(creature.species);
-  return calcStats(sp.baseStats, creature.level, creature.iv);
+  const stats = calcStats(sp.baseStats, creature.level, creature.iv);
+  if (creature.fusion) {
+    for (const k of Object.keys(stats)) stats[k] = Math.round(stats[k] * 1.15);
+  }
+  if (creature.hpScale) stats.hp = Math.round(stats.hp * creature.hpScale);
+  return stats;
+}
+
+/** Nouveau compagnon, même dessin que les espèces de base, avec un rappel des deux parents. */
+export function fuseCreatures(a, b) {
+  const na = getSpecies(a.species).name;
+  const nb = getSpecies(b.species).name;
+  const nick = `${na.slice(0, 4)}${nb.slice(0, 4)}`.replace(/\s/g, "");
+  const child = createCreature(a.species, Math.max(a.level, b.level) + 1, { nickname: nick });
+  child.fusion = {
+    stage: 1,
+    parents: [a.species, b.species],
+    parentNames: [creatureName(a), creatureName(b)],
+  };
+  child.currentHp = statsOf(child).hp;
+  return child;
 }
 
 export function creatureName(creature) {
@@ -95,11 +121,12 @@ export function createCreature(speciesId, level, opts = {}) {
     xp: 0,
     gender,
     iv,
-    ev: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+    ev: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0, sta: 0 },
     nature: "neutre",
     moves,
     currentHp: stats.hp,
     status: null,
+    statusTurns: 0,
     heldItem: null,
     fusion: null,
     egg: null,
@@ -110,6 +137,7 @@ export function healCreature(creature) {
   const stats = statsOf(creature);
   creature.currentHp = stats.hp;
   creature.status = null;
+  creature.statusTurns = 0;
   for (const m of creature.moves) {
     const def = getMove(m.id);
     m.maxPp = m.maxPp || def.pp;
@@ -172,8 +200,17 @@ export function heroAppearance(hero, dir = "down") {
     hair: HAIRS[hero.hairColor] || hero.hair || HAIRS[0],
     skin: SKINS[hero.skin] || hero.skin || SKINS[1],
     eyes: EYES[hero.eyeColor] || hero.eyes || EYES[0],
+    clothes: hero.clothes || "sweat",
+    accessory: hero.accessory || "aucune",
+    cast: heroCast(hero),
     dir,
   };
+}
+
+function heroCast(hero) {
+  if (hero.clothes === "veste" || hero.accessory === "beret" || hero.look === "fille") return "heroine";
+  if (hero.accessory === "lunettes" || hero.clothes === "sweat" || hero.look === "garcon") return "hero";
+  return "hero";
 }
 
 export function freshState(hero, settings) {
@@ -186,7 +223,12 @@ export function freshState(hero, settings) {
       hairStyle: hero.hairStyle,
       hairColor: hero.hairColor,
       eyeColor: hero.eyeColor,
+      clothes: hero.clothes || "sweat",
+      accessory: hero.accessory || "aucune",
     },
+    steps: 0,
+    egg: null,
+    eggs: [],
     party: [],
     boxes: [{ name: "Boîte 1", creatures: [] }],
     bag: {},

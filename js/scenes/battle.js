@@ -6,6 +6,7 @@ import { ITEMS } from "../data/items.js";
 import { effectPhrase, effectiveness } from "../data/types.js";
 import { calcDamage, captureCheck, fleeOdds, stageMultiplier, xpFromFaint, xpToNext } from "../core/formulas.js";
 import { creatureName, receiveCreature, seeSpecies, statsOf, takeItem, countItem, movesAtLevel, GENDER_LABEL } from "../core/state.js";
+import { statusName, STATUSES } from "../data/statuses.js";
 import { drawCreature } from "../render/creature.js";
 import { el, fitCanvas, hideToast, typePill, typeRow } from "../ui.js";
 
@@ -35,11 +36,18 @@ export async function runBattle(game, config) {
     caught: false,
   };
   b.mine[b.pi].participated = true;
+  if (config.giant) {
+    b.giant = true;
+    for (const slot of b.foes) {
+      slot.ref.hpScale = 2.5;
+      slot.ref.currentHp = statsOf(slot.ref).hp;
+    }
+  }
   for (const f of config.foes) seeSpecies(game.state, f.species);
 
   const root = el("div", "battle-ui");
   const field = el("div", "battle-field");
-  b.foeCanvas = el("canvas", "battle-sprite foe");
+  b.foeCanvas = el("canvas", "battle-sprite foe" + (b.giant ? " giant" : ""));
   b.myCanvas = el("canvas", "battle-sprite mine");
   b.foePlate = el("div", "plate foe");
   b.myPlate = el("div", "plate mine");
@@ -55,7 +63,10 @@ export async function runBattle(game, config) {
   refresh(b);
 
   try {
-    if (b.kind === "wild") {
+    if (b.giant) {
+      const sp = getSpecies(b.foes[0].ref.species);
+      await game.say(null, `${sp.name} géant apparaît ! C'est un raid.`);
+    } else if (b.kind === "wild") {
       const sp = getSpecies(b.foes[0].ref.species);
       await game.say(null, `${sp.name} sauvage apparaît !`);
     } else {
@@ -161,55 +172,83 @@ function fillPlate(node, creature, mine) {
   const ratio = stats.hp ? shownHp / stats.hp : 0;
   node.replaceChildren();
   const head = el("div", "plate-head");
-  head.append(el("strong", null, creatureName(creature)), el("span", "lv", `Niveau ${creature.level}`));
+  head.append(el("strong", null, creatureName(creature)), el("span", "lv", `N.${creature.level}`));
   node.append(head);
-  const sub = el("div", "plate-sub");
-  sub.append(el("span", "gender", GENDER_LABEL[creature.gender] || ""), typeRow(sp.types));
-  node.append(sub);
+  const types = el("div", "plate-types");
+  for (const id of sp.types) types.append(typePill(id));
+  node.append(types);
+  node.append(el("div", "plate-gender", GENDER_LABEL[creature.gender] || ""));
+  const hpRow = el("div", "hp-row");
+  hpRow.append(el("span", "hp-word", "PV"));
   const hp = el("div", "hp");
   const fill = el("div", "hp-fill " + (ratio <= 0.2 ? "low" : ratio <= 0.5 ? "mid" : "ok"));
   fill.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`;
   hp.append(fill);
-  node.append(hp);
-  node.append(el("div", "hp-num", `PV ${shownHp} / ${stats.hp}`));
+  hpRow.append(hp, el("span", "hp-num", `${shownHp}/${stats.hp}`));
+  node.append(hpRow);
   if (creature.status) {
-    node.append(el("div", "status", creature.status === "burn" ? "Brûlure" : "Empoisonné"));
+    node.append(el("div", "status", statusName(creature.status)));
   }
   if (!mine && creature.currentHp <= 0) node.append(el("div", "status", "K.O."));
 }
 
-export function drawBattle(b, time) {
-  if (!b?.root?.isConnected) return;
-  const bob = Math.sin(time * 3) * 3;
-  const open = (time % 4) < 0.12 ? 0.2 : 1;
-  paintSprite(b.foeCanvas, foe(b).ref, -1, bob, open);
-  paintSprite(b.myCanvas, player(b).ref, 1, -bob, open);
+function lungeOf(b, who) {
+  if (!b.lunge || b.lunge.who !== who) return 0;
+  const k = Math.min(1, (performance.now() - b.lunge.t0) / b.lunge.dur);
+  const dir = b.lunge.back ? 1 - k : k;
+  const sign = who === "mine" ? 1 : -1;
+  return sign * dir * 36;
 }
 
-function paintSprite(canvas, creature, facing, bob, eyeOpen) {
+export function drawBattle(b) {
+  if (!b?.root?.isConnected) return;
+  paintSprite(b.myCanvas, player(b).ref, "back", lungeOf(b, "mine"), b.flash === "mine", b.sparks === "mine");
+  paintSprite(b.foeCanvas, foe(b).ref, "front", lungeOf(b, "foe"), b.flash === "foe", b.sparks === "foe");
+}
+
+function paintSprite(canvas, creature, side, lunge, flash, sparks) {
   const { ctx, w, h } = fitCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
   drawCreature(ctx, creature.species, {
     x: w / 2,
-    y: h * 0.9,
-    size: Math.min(w, h) * 0.92,
+    y: h * 0.92,
+    size: Math.min(w, h) * 0.96,
     gender: creature.gender,
-    facing,
-    bob,
-    eyeOpen,
+    side,
+    lunge,
+    flash,
+    sparks: sparks ? "#ffe14a" : null,
     fainted: creature.currentHp <= 0,
   });
+}
+
+async function playLunge(b, attackerIsPlayer) {
+  const speed = b.game.settings.battleSpeed ?? 1;
+  if (!speed) return;
+  const who = attackerIsPlayer ? "mine" : "foe";
+  const dur = 180 / speed;
+  b.lunge = { who, t0: performance.now(), dur, back: false };
+  await b.game.wait(dur / 1000);
+  b.flash = attackerIsPlayer ? "foe" : "mine";
+  b.sparks = b.flash;
+  b.lunge = { who, t0: performance.now(), dur: dur * 0.7, back: true };
+  await b.game.wait((dur * 0.7) / 1000);
+  b.lunge = null;
+  b.flash = null;
+  await b.game.wait(0.08 / speed);
+  b.sparks = null;
 }
 
 async function playerCommand(b) {
   const game = b.game;
   while (true) {
     refresh(b);
-    const cmd = await game.menu("Que faire ?", [
+    const cmd = await game.menu(`Que doit faire ${creatureName(player(b).ref)} ?`, [
       { id: "fight", label: "Attaque" },
       { id: "bag", label: "Sac" },
       { id: "party", label: "Équipe" },
       { id: "run", label: "Fuite" },
-    ], { cancel: false, host: b.panel, columns: 2 });
+    ], { cancel: false, host: b.panel, columns: 2, listClass: "battle-cmds" });
     if (cmd === "fight") {
       const move = await chooseMove(b);
       if (move) return { type: "move", move };
@@ -416,13 +455,64 @@ function chooseAi(b) {
   return best.id;
 }
 
+function resist(creature, chance) {
+  const sta = statsOf(creature).sta || 50;
+  return chance * (1 - Math.min(0.45, sta / 350));
+}
+
+async function blocked(b, attacker) {
+  const c = attacker.ref;
+  const st = c.status;
+  if (!st) return false;
+  const def = STATUSES[st];
+  if (!def) return false;
+  if (def.timed) {
+    c.statusTurns = (c.statusTurns || 2) - 1;
+    if (c.statusTurns <= 0) {
+      c.status = null;
+      await b.game.say(null, `${creatureName(c)} se réveille.`);
+      return false;
+    }
+    await b.game.say(null, `${creatureName(c)} dort.`);
+    return true;
+  }
+  if (def.thaw != null) {
+    if (Math.random() < resist(c, 1 - def.thaw) * 0 + def.thaw) {
+      c.status = null;
+      await b.game.say(null, `${creatureName(c)} dégèle.`);
+      return false;
+    }
+    await b.game.say(null, `${creatureName(c)} est gelé.`);
+    return true;
+  }
+  if (def.skipOnce) {
+    c.status = null;
+    await b.game.say(null, `${creatureName(c)} a peur et ne bouge pas.`);
+    return true;
+  }
+  if (def.selfHit && Math.random() < resist(c, def.selfHit)) {
+    const hit = Math.max(1, Math.floor(statsOf(c).hp / 8));
+    c.currentHp = Math.max(0, c.currentHp - hit);
+    refresh(b);
+    await b.game.say(null, `${creatureName(c)} se blesse dans sa confusion.`);
+    return true;
+  }
+  if (def.skipChance && Math.random() < resist(c, def.skipChance)) {
+    await b.game.say(null, `${creatureName(c)} ne peut pas attaquer.`);
+    return true;
+  }
+  return false;
+}
+
 async function perform(b, attacker, defender, moveId, attackerIsPlayer) {
   const move = getMove(moveId) || MOVES.ultime;
   const slot = attacker.ref.moves.find((m) => m.id === moveId);
   if (slot) slot.pp = Math.max(0, slot.pp - 1);
   const an = creatureName(attacker.ref);
   const dn = creatureName(defender.ref);
+  if (await blocked(b, attacker)) return;
   await b.game.say(null, `${an} utilise ${move.name} !`);
+  await playLunge(b, attackerIsPlayer);
   if (move.accuracy < 100 && Math.random() * 100 > move.accuracy) {
     b.game.audio.sfx("miss");
     await b.game.say(null, "L'attaque a raté !");

@@ -35,6 +35,9 @@ export function normalizeSave(data) {
   data.dex.caught = data.dex.caught || {};
   data.pos = data.pos || { map: "lab", x: 7, y: 7, dir: "up" };
   data.playMs = data.playMs || 0;
+  data.steps = data.steps || 0;
+  data.eggs = Array.isArray(data.eggs) ? data.eggs : [];
+  data.egg = data.egg || null;
   data.settings = { ...defaultSettings(), ...(data.settings || {}) };
   return data;
 }

@@ -14,7 +14,7 @@ export function stageMultiplier(stage) {
 
 export function calcStats(base, level, iv = {}) {
   const hp = Math.floor(((2 * base.hp + (iv.hp || 0)) * level) / 100) + level + 10;
-  const one = (k) => Math.floor(((2 * base[k] + (iv[k] || 0)) * level) / 100) + 5;
+  const one = (k) => Math.floor(((2 * (base[k] || 0) + (iv[k] || 0)) * level) / 100) + 5;
   return {
     hp,
     atk: one("atk"),
@@ -22,6 +22,7 @@ export function calcStats(base, level, iv = {}) {
     spa: one("spa"),
     spd: one("spd"),
     spe: one("spe"),
+    sta: one("sta"),
   };
 }
 

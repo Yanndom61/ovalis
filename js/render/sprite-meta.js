@@ -1,0 +1,2 @@
+/** Généré par tools/build_art.py */
+export const SPRITE_META = {"solarix": {"eyes": [[32, 43], [61, 44]]}, "nimbleu": {"eyes": [[39, 43], [66, 43]]}, "verdelin": {"eyes": [[36, 45], [56, 46]]}, "grounin": {"eyes": [[33, 36], [63, 35]]}, "mouettine": {"eyes": [[29, 47], [64, 47]]}, "taupion": {"eyes": [[30, 37], [63, 39]]}, "lampyrin": {"eyes": [[38, 45], [58, 41]]}, "petaline": {"eyes": [[34, 45], [60, 45]]}, "rocadon": {"eyes": [[32, 44], [63, 40]]}, "nebulette": {"eyes": [[32, 41], [64, 38]]}, "piquorin": {"eyes": [[24, 37], [69, 45]]}};

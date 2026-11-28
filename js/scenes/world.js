@@ -55,7 +55,7 @@ export class World {
   }
 
   handleInput(input) {
-    if (this.locked || this.move) return;
+    if (this.locked || this.move || this.game.demoBusy) return;
     if (input.justA) {
       this.interact();
       return;
@@ -76,7 +76,7 @@ export class World {
     if (!this.canWalk(nx, ny)) return;
     const warp = this.map.warps.find((w) => w.x === nx && w.y === ny);
     if (warp && this.map.id === "lab" && !this.game.state.flags.gotStarter) {
-      this.game.say("Professeure Ardent", "Attends. Choisis d'abord ton compagnon.");
+      this.game.say("Professeure Astralis", "Attends. Choisis d'abord ton compagnon.");
       return;
     }
     this.move = { x0: this.x, y0: this.y, x1: nx, y1: ny, t: 0 };
@@ -100,6 +100,9 @@ export class World {
       this.game.changeMap(warp);
       return;
     }
+    this.game.noteStep();
+    const scripted = this.game.state.flags.essai && this.game.state.flags.demoPhase !== "done";
+    if (scripted) return;
     if (tileAt(this.map, this.x, this.y) === "t" && this.map.encounters && this.living()) {
       const rate = this.game.forceEncounter ? 1 : this.map.encounters.rate;
       if (Math.random() < rate) {

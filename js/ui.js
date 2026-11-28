@@ -48,7 +48,7 @@ export function typePill(typeId) {
   path.setAttribute("d", SHAPES[t.shape] || SHAPES.rond);
   path.setAttribute("fill", t.text);
   svg.append(path);
-  span.append(svg, document.createTextNode(t.name));
+  span.append(svg, document.createTextNode(t.name.toUpperCase()));
   return span;
 }
 

@@ -129,6 +129,7 @@ export function createInput(allowStick) {
 
     const hold = (btn, key) => {
       btn.addEventListener("pointerdown", (e) => {
+        if (globalThis.__ovalisPlacing) return;
         e.preventDefault();
         e.stopPropagation();
         state[key] = true;

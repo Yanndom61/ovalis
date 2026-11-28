@@ -1,12 +1,12 @@
-/** Tuiles dessinées en formes nettes, pas en pixels. */
-
 import { hash2 } from "../core/util.js";
+import { drawWorld as drawPixelWorld } from "./sprites.js";
 
 export const TILE = 48;
 
 export function drawMap(ctx, map, cam, time) {
   const viewW = ctx.canvas.clientWidth || 800;
   const viewH = ctx.canvas.clientHeight || 400;
+  if (drawPixelWorld(ctx, map, cam, viewW, viewH, TILE, time || 0)) return;
   const x0 = Math.max(0, Math.floor(cam.x / TILE) - 1);
   const y0 = Math.max(0, Math.floor(cam.y / TILE) - 1);
   const x1 = Math.min(map.w - 1, Math.ceil((cam.x + viewW) / TILE) + 1);

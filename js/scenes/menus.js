@@ -14,6 +14,8 @@ import { xpToNext } from "../core/formulas.js";
 import { exportSave, loadSave, pickSaveFile, writeSave, SAVE_KEY } from "../core/save.js";
 import { getMap } from "../data/maps.js";
 
+const BATTLE_SPEEDS = [1, 2, 3, 0];
+const BATTLE_SPEED_LABEL = { 1: "normale", 2: "rapide", 3: "très rapide", 0: "désactivée" };
 const TEXT_SIZES = ["normal", "grand", "tres"];
 const TEXT_LABEL = { normal: "Normale", grand: "Grande", tres: "Très grande" };
 const SPEEDS = ["lent", "normal", "rapide", "instant"];
@@ -24,7 +26,7 @@ export function showTitle(game) {
     const save = loadSave();
     const root = el("div", "screen title-screen");
     const box = el("div", "title-box");
-    box.append(el("p", "eyebrow", "Le continent des compagnons"));
+    box.append(el("p", "eyebrow", globalThis.OVALIS_TEST ? "Essai : une aventure courte" : "Le continent des compagnons"));
     box.append(el("h1", "logo", "Ovalis"));
     box.append(el("p", "lead", "Tu te fais des amis créatures, et tu pars à l'aventure."));
     const list = el("div", "menu-list");
@@ -57,7 +59,7 @@ function placeName(id) {
 
 export function showCreate(game) {
   return new Promise((resolve) => {
-    const hero = { name: "", look: "autre", skin: 1, hairStyle: "court", hairColor: 1, eyeColor: 0 };
+    const hero = { name: "", look: "garcon", skin: 1, hairStyle: "court", hairColor: 0, eyeColor: 0, clothes: "sweat", accessory: "lunettes" };
     const root = el("div", "screen create-screen");
     const preview = el("canvas", "preview");
     const stage = el("div", "panel create-stage");
@@ -69,7 +71,7 @@ export function showCreate(game) {
       drawPerson(ctx, look, w / 2, h * 0.86, Math.min(w, h) / 70);
     });
     let step = 0;
-    const renderers = [stepName, stepLook, stepBody, stepColors, stepDone];
+    const renderers = [stepName, stepLook, stepBody, stepColors, stepClothes, stepAccessory, stepDone];
 
     function cleanup(value) {
       stop();
@@ -166,6 +168,42 @@ export function showCreate(game) {
       ok.addEventListener("click", next);
       row.append(backBtn(), ok);
       stage.append(row);
+    }
+
+    function stepClothes() {
+      stage.append(el("h2", null, "Quels vêtements ?"));
+      const options = [
+        ["sweat", "Sweat sarcelle"],
+        ["veste", "Veste blanche et orange"],
+        ["manteau", "Manteau sombre"],
+      ];
+      const list = el("div", "menu-list");
+      for (const [id, label] of options) {
+        const btn = el("button", "choice" + (hero.clothes === id ? " is-focus" : ""), label);
+        btn.type = "button";
+        btn.addEventListener("click", () => { hero.clothes = id; next(); });
+        list.append(btn);
+      }
+      stage.append(list, backBtn());
+    }
+
+    function stepAccessory() {
+      stage.append(el("h2", null, "Un accessoire ?"));
+      const options = [
+        ["lunettes", "Lunettes sur le front"],
+        ["beret", "Béret"],
+        ["sacoche", "Sacoche"],
+        ["echarpe", "Écharpe"],
+        ["aucune", "Aucun"],
+      ];
+      const list = el("div", "menu-list");
+      for (const [id, label] of options) {
+        const btn = el("button", "choice" + (hero.accessory === id ? " is-focus" : ""), label);
+        btn.type = "button";
+        btn.addEventListener("click", () => { hero.accessory = id; next(); });
+        list.append(btn);
+      }
+      stage.append(list, backBtn());
     }
 
     function stepDone() {
@@ -338,6 +376,7 @@ export function openSummary(game, creature) {
       ["Attaque spéciale", stats.spa],
       ["Défense spéciale", stats.spd],
       ["Vitesse", stats.spe],
+      ["Stabilité", stats.sta],
     ];
     for (const [k, v] of rows) {
       const li = el("li");
@@ -530,6 +569,8 @@ export async function openSettings(game) {
       { id: "sound", label: `Son : ${s.sound ? "oui" : "coupé"}` },
       { id: "vib", label: `Vibrations : ${s.vibration ? "oui" : "non"}` },
       { id: "cb", label: `Repères de couleurs : ${s.colorblind ? "oui" : "non"}` },
+      { id: "bspeed", label: `Animations de combat : ${BATTLE_SPEED_LABEL[s.battleSpeed ?? 1]}` },
+      { id: "buttons", label: "Déplacer et agrandir les boutons A et B" },
       { id: "export", label: "Copier la sauvegarde dans un fichier" },
       { id: "import", label: "Lire un fichier de sauvegarde" },
       { id: "wipe", label: "Effacer la partie sur cet appareil" },
@@ -548,6 +589,8 @@ export async function openSettings(game) {
     }
     else if (pick === "vib") s.vibration = !s.vibration;
     else if (pick === "cb") s.colorblind = !s.colorblind;
+    else if (pick === "bspeed") s.battleSpeed = cycle(BATTLE_SPEEDS, s.battleSpeed ?? 1);
+    else if (pick === "buttons") await placeButtons(game);
     else if (pick === "export") {
       if (!game.state && !loadSave()) {
         await game.say(null, "Aucune partie à copier pour l'instant.");
@@ -778,5 +821,73 @@ export async function talkTo(game, npc) {
     return;
   }
   for (const line of npc.lines || []) await game.say(npc.name, line);
+}
+
+export function placeButtons(game) {
+  const c = game.settings.controls;
+  if (!c) return Promise.resolve();
+  game.placing = true;
+  globalThis.__ovalisPlacing = true;
+  const root = el("div", "screen");
+  const panel = el("div", "panel menu-panel");
+  panel.append(el("h2", null, "Boutons A et B"));
+  panel.append(el("p", null, "Fais glisser A ou B avec le doigt. Ils restent où tu les laisses."));
+  const bigger = el("button", "choice", "Plus grands");
+  const smaller = el("button", "choice", "Plus petits");
+  const reset = el("button", "choice", "Remettre en place");
+  const done = el("button", "choice primary", "C'est bon");
+  for (const b of [bigger, smaller, reset, done]) b.type = "button";
+  const list = el("div", "menu-list");
+  list.append(bigger, smaller, reset, done);
+  panel.append(list);
+  root.append(panel);
+  game.ui.append(root);
+  const stops = ["btn-a", "btn-b"].map((id) => {
+    const spec = id === "btn-a" ? c.a : c.b;
+    const node = document.getElementById(id);
+    let start = null;
+    const down = (e) => {
+      start = { x: e.clientX, y: e.clientY, right: spec.right, bottom: spec.bottom };
+    };
+    const move = (e) => {
+      if (!start) return;
+      spec.right = Math.max(0, Math.round(start.right - (e.clientX - start.x)));
+      spec.bottom = Math.max(0, Math.round(start.bottom - (e.clientY - start.y)));
+      game.applyChrome();
+    };
+    const up = () => { start = null; game.persistSettings(); };
+    node.addEventListener("pointerdown", down);
+    node.addEventListener("pointermove", move);
+    node.addEventListener("pointerup", up);
+    node.addEventListener("pointercancel", up);
+    return () => {
+      node.removeEventListener("pointerdown", down);
+      node.removeEventListener("pointermove", move);
+      node.removeEventListener("pointerup", up);
+      node.removeEventListener("pointercancel", up);
+    };
+  });
+  const scale = (d) => {
+    for (const spec of [c.a, c.b]) spec.size = Math.max(48, Math.min(120, spec.size + d));
+    game.applyChrome();
+    game.persistSettings();
+  };
+  return new Promise((resolve) => {
+    bigger.addEventListener("click", () => scale(8));
+    smaller.addEventListener("click", () => scale(-8));
+    reset.addEventListener("click", () => {
+      c.a.right = 10; c.a.bottom = 10; c.a.size = 78;
+      c.b.right = 88; c.b.bottom = 78; c.b.size = 66;
+      game.applyChrome();
+      game.persistSettings();
+    });
+    done.addEventListener("click", () => {
+      stops.forEach((fn) => fn());
+      game.placing = false;
+      globalThis.__ovalisPlacing = false;
+      root.remove();
+      resolve();
+    });
+  });
 }
 

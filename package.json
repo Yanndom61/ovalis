@@ -1,0 +1,11 @@
+{
+  "name": "ovalis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:html": "node tools/build-test-html.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}
