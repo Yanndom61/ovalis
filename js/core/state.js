@@ -75,12 +75,20 @@ export function statsOf(creature) {
   return stats;
 }
 
-/** Nouveau compagnon, même dessin que les espèces de base, avec un rappel des deux parents. */
+const FUSION_SPECIES = {
+  "solarix+grounin": "solagrou",
+  "grounin+solarix": "solagrou",
+  "solarix+petaline": "solaline",
+  "petaline+solarix": "solaline",
+};
+
+/** Solagrou et Solaline ont leur propre dessin. Les autres paires gardent le premier parent. */
 export function fuseCreatures(a, b) {
-  const na = getSpecies(a.species).name;
-  const nb = getSpecies(b.species).name;
-  const nick = `${na.slice(0, 4)}${nb.slice(0, 4)}`.replace(/\s/g, "");
-  const child = createCreature(a.species, Math.max(a.level, b.level) + 1, { nickname: nick });
+  const speciesId = FUSION_SPECIES[`${a.species}+${b.species}`];
+  const nick = speciesId
+    ? null
+    : `${getSpecies(a.species).name.slice(0, 4)}${getSpecies(b.species).name.slice(0, 4)}`.replace(/\s/g, "");
+  const child = createCreature(speciesId || a.species, Math.max(a.level, b.level) + 1, { nickname: nick });
   child.fusion = {
     stage: 1,
     parents: [a.species, b.species],

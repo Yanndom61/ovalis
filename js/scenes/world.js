@@ -2,6 +2,7 @@
 
 import { getMap, tileAt, isSolid } from "../data/maps.js";
 import { TILE, drawMap, cameraFor } from "../render/world.js";
+import { drawProp } from "../render/sprites.js";
 import { drawPerson } from "../render/actors.js";
 import { heroAppearance } from "../core/state.js";
 import { smooth, lerp } from "../core/util.js";
@@ -261,6 +262,22 @@ export class World {
           if (this.exclaim === a.ref.id) this.mark(ctx, p.x - cam.x, p.y - cam.y - 52);
         },
       });
+    }
+    for (const prop of this.map.props || []) {
+      sprites.push({
+        y: (prop.y + prop.h) * TILE,
+        draw: () => drawProp(ctx, prop, cam, TILE),
+      });
+    }
+    for (let ty = 0; ty < this.map.h; ty++) {
+      for (let tx = 0; tx < this.map.w; tx++) {
+        if (this.map.tiles[ty][tx] !== "#") continue;
+        const tree = { sprite: "tree", x: tx - 0.45, y: ty, w: 1.9, h: 1 };
+        sprites.push({
+          y: (ty + 1) * TILE,
+          draw: () => drawProp(ctx, tree, cam, TILE),
+        });
+      }
     }
     sprites.sort((a, b) => a.y - b.y);
     for (const s of sprites) s.draw();

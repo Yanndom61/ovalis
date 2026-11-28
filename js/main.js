@@ -609,5 +609,8 @@ window.__ovalis = {
     const foe = createCreature(species, level);
     game.startWild(foe);
   },
+  grant(species, level = 4) {
+    receiveCreature(game.state, createCreature(species, level));
+  },
   grass() { game.forceEncounter = true; },
 };

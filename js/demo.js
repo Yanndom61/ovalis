@@ -28,7 +28,7 @@ export async function essaiIntro(game) {
   await game.say("Professeure Astralis", "Le bouton A, en bas à droite, sert à parler, lire une pancarte et confirmer. Le bouton B, au-dessus à gauche, ouvre le menu : équipe, sac, sauvegarde.");
   await game.say("Professeure Astralis", "Un combat se joue au tour par tour. Tu choisis une attaque, un objet, un autre compagnon, ou la fuite quand l'adversaire est sauvage.");
   await game.say("Professeure Astralis", "La capture se fait avec une Ovalune, dans le sac, pendant le combat. Elle marche mieux si le compagnon est fatigué. S'il te rejoint, il entre dans ton équipe de six.");
-  await game.say("Professeure Astralis", "La fusion : plus tard sur la route, tu choisiras librement deux compagnons de ton équipe. Ils formeront un nouveau compagnon, avec un petit rappel de ses deux parents.");
+  await game.say("Professeure Astralis", "La fusion : plus tard, tu choisiras deux compagnons. Solarix et Grounin donnent Solagrou. Solarix et Pétaline donnent Solaline. Les autres paires gardent le dessin du premier, en attendant.");
   await game.say("Professeure Astralis", "Les œufs éclosent en marchant. Je vais t'en confier un. Compte tes pas : il bougera, puis tu verras l'éclosion.");
   const id = await chooseStarter(game);
   const creature = createCreature(id, 5);
@@ -183,7 +183,7 @@ async function demoFusion(game) {
     receiveCreature(game.state, createCreature("lampyrin", 5));
     await game.say(null, "Un second compagnon te rejoint, pour que tu puisses fusionner.");
   }
-  await game.say("Professeure Astralis", "Choisis librement deux compagnons de ton équipe. La fusion garde le dessin des starters, et un rappel des deux parents.");
+  await game.say("Professeure Astralis", "Choisis librement deux compagnons. Solagrou et Solaline ont leur propre dessin. Les autres paires gardent le dessin du premier parent.");
   const firstId = await game.menu("Premier compagnon à fusionner", partyItems(game), { cancel: false });
   const secondId = await game.menu("Second compagnon à fusionner", partyItems(game, firstId), { cancel: false });
   const party = game.state.party;

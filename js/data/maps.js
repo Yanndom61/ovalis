@@ -11,7 +11,7 @@
 
 import { SPECIES } from "./creatures.js";
 
-export const SOLID = new Set(["#", "r", "b", "w", "c", "s", "k", "m", "="]);
+export const SOLID = new Set(["#", "r", "R", "b", "L", "n", "w", "c", "s", "k", "m", "o", "="]);
 
 function grid(w, h, fill) {
   return Array.from({ length: h }, () => Array.from({ length: w }, () => fill));
@@ -44,48 +44,31 @@ const person = (look, hairStyle, hair, skin, eyes, outfit, cast) =>
   ({ look, hairStyle, hair, skin, eyes, outfit, cast });
 
 function buildValclair() {
-  const g = grid(24, 20, ".");
+  const g = grid(30, 18, ".");
   border(g, "#");
-  // Étang
-  rect(g, 16, 2, 6, 3, "w");
-  // Laboratoire
-  rect(g, 8, 1, 6, 2, "R");
-  rect(g, 8, 3, 6, 2, "b");
-  g[4][11] = "d";
-  // Rue
-  vline(g, 11, 5, 17, "p");
-  // Relais Vital
-  rect(g, 2, 6, 5, 2, "r");
-  rect(g, 2, 8, 5, 1, "b");
-  g[8][4] = "d";
-  hline(g, 4, 11, 9, "p");
-  // Échoppe
-  rect(g, 16, 6, 6, 2, "R");
-  rect(g, 16, 8, 6, 1, "b");
-  g[8][18] = "d";
-  hline(g, 11, 18, 9, "p");
-  // Maison
-  rect(g, 2, 12, 5, 2, "r");
-  rect(g, 2, 14, 5, 1, "b");
-  g[14][4] = "d";
-  hline(g, 4, 11, 15, "p");
-  // Place et sortie sud
-  hline(g, 2, 21, 16, "p");
-  g[17][11] = "p";
-  g[18][11] = "p";
-  g[19][11] = "p";
-  // Herbes hautes (pour s'entraîner avant le sentier)
-  rect(g, 14, 11, 3, 3, "t");
-  // Fleurs
-  g[15][15] = ",";
-  g[6][9] = ",";
-  g[10][12] = ",";
-  g[13][20] = ",";
-  g[15][5] = ",";
-  // Pancartes (ligne = y, colonne = x)
-  g[6][12] = "s";
-  g[10][13] = "s";
-  g[16][12] = "s";
+  // Maison rouge, relais bleu, laboratoire. Les portes sont des cases praticables.
+  rect(g, 2, 1, 6, 4, "r");
+  g[4][4] = "p";
+  rect(g, 10, 1, 6, 4, "R");
+  g[4][12] = "p";
+  rect(g, 18, 1, 10, 4, "L");
+  g[4][22] = "p";
+  hline(g, 2, 27, 5, "p");
+  hline(g, 2, 27, 6, "p");
+  rect(g, 6, 7, 17, 5, "p");
+  rect(g, 16, 8, 3, 3, "o");
+  vline(g, 12, 12, 17, "p");
+  rect(g, 24, 9, 4, 6, "t");
+  g[8][3] = ",";
+  g[8][8] = ",";
+  g[12][8] = ",";
+  g[12][20] = ",";
+  g[14][18] = ",";
+  rect(g, 2, 12, 3, 1, "c");
+  g[13][3] = "p";
+  g[5][7] = "s";
+  g[5][26] = "s";
+  g[15][13] = "s";
 
   return {
     id: "valclair",
@@ -101,24 +84,32 @@ function buildValclair() {
         { species: "petaline", min: 2, max: 3, weight: 18 },
       ],
     },
+    props: [
+      { sprite: "house-red", x: 2, y: 1, w: 6, h: 4 },
+      { sprite: "house-blue", x: 10, y: 1, w: 6, h: 4 },
+      { sprite: "house-lab", x: 18, y: 1, w: 10, h: 4 },
+      { sprite: "fountain", x: 15.3, y: 7.2, w: 4.4, h: 4 },
+      { sprite: "planter", x: 7.2, y: 7.3, w: 1.4, h: 1.1 },
+      { sprite: "planter", x: 20.4, y: 7.3, w: 1.4, h: 1.1 },
+    ],
     warps: [
-      { x: 11, y: 4, to: "lab", tx: 7, ty: 7, dir: "up" },
-      { x: 4, y: 8, to: "relais", tx: 7, ty: 7, dir: "up" },
-      { x: 18, y: 8, to: "echoppe", tx: 7, ty: 7, dir: "up" },
-      { x: 4, y: 14, to: "maison", tx: 7, ty: 7, dir: "up" },
-      { x: 11, y: 18, to: "sentier", tx: 8, ty: 1, dir: "down" },
+      { x: 22, y: 4, to: "lab", tx: 7, ty: 7, dir: "up" },
+      { x: 12, y: 4, to: "relais", tx: 7, ty: 7, dir: "up" },
+      { x: 3, y: 13, to: "echoppe", tx: 7, ty: 7, dir: "up" },
+      { x: 4, y: 4, to: "maison", tx: 7, ty: 7, dir: "up" },
+      { x: 12, y: 17, to: "sentier", tx: 8, ty: 1, dir: "down" },
     ],
     signs: [
-      { x: 12, y: 6, text: "Laboratoire Astralis. Ici, on étudie les compagnons d'Ovalis." },
-      { x: 13, y: 10, text: "Herbes hautes. Avance doucement : un compagnon sauvage peut apparaître." },
-      { x: 12, y: 16, text: "Sentier des Roseaux. Portbrume est tout au sud." },
+      { x: 7, y: 5, text: "Maison. Tu peux y revenir te reposer." },
+      { x: 26, y: 5, text: "Laboratoire Astralis. Ici, on étudie les compagnons d'Ovalis." },
+      { x: 13, y: 15, text: "Sentier des Roseaux. Portbrume est tout au sud." },
     ],
     interactables: [],
     npcs: [
       {
         id: "lina",
         name: "Lina",
-        x: 9, y: 16, dir: "down",
+        x: 8, y: 9, dir: "down",
         sprite: person("fille", "long", "#C4473A", "#E8B48A", "#2F5F8A", "jupe"),
         lines: [
           "Les herbes hautes bougent toutes seules. Quelqu'un s'y cache.",
@@ -128,7 +119,7 @@ function buildValclair() {
       {
         id: "tom",
         name: "Tom",
-        x: 15, y: 5, dir: "left",
+        x: 20, y: 9, dir: "left",
         sprite: person("garcon", "court", "#4A3428", "#C68642", "#3E7A3A", "tunic"),
         lines: [
           "J'ai vu un petit renard de feu près du labo. Sa crinière brillait !",
@@ -143,10 +134,16 @@ function buildValclair() {
 function buildLab() {
   const g = grid(15, 11, "f");
   border(g, "b");
+  g[0][2] = "n";
+  g[0][5] = "n";
+  g[0][9] = "n";
+  g[0][12] = "n";
+  g[3][0] = "n";
+  g[3][14] = "n";
   rect(g, 4, 3, 7, 1, "c");
   g[5][12] = "k";
+  g[2][2] = "k";
   g[9][7] = "d";
-  g[0][7] = "b";
   return {
     id: "lab",
     name: "Laboratoire Astralis",
@@ -154,7 +151,7 @@ function buildLab() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 11, ty: 5, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 22, ty: 5, dir: "down" }],
     signs: [],
     interactables: [
       {
@@ -205,7 +202,7 @@ function buildRelais() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 4, ty: 9, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 12, ty: 5, dir: "down" }],
     signs: [],
     interactables: [
       {
@@ -241,7 +238,7 @@ function buildShop() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 18, ty: 9, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 3, ty: 14, dir: "down" }],
     signs: [],
     interactables: [],
     npcs: [
@@ -271,7 +268,7 @@ function buildHouse() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 4, ty: 15, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 4, ty: 5, dir: "down" }],
     signs: [],
     interactables: [
       {
@@ -311,6 +308,10 @@ function buildSentier() {
     g[6 + i * 4][1] = "#";
     g[8 + i * 3][15] = "#";
   }
+  for (const y of [8, 9, 10, 18, 19]) {
+    g[y][2] = "=";
+    g[y][14] = "=";
+  }
   g[3][9] = "s";
   return {
     id: "sentier",
@@ -331,7 +332,7 @@ function buildSentier() {
       ],
     },
     warps: [
-      { x: 8, y: 0, to: "valclair", tx: 11, ty: 17, dir: "up" },
+      { x: 8, y: 0, to: "valclair", tx: 12, ty: 16, dir: "up" },
       { x: 8, y: 31, to: "portbrume", tx: 8, ty: 2, dir: "down" },
     ],
     signs: [

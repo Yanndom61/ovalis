@@ -15,6 +15,7 @@ export const SPECIES_ORDER = [
   "grounin", "mouettine", "taupion",
   "lampyrin", "petaline", "rocadon",
   "nebulette", "piquorin",
+  "solagrou", "solaline",
 ];
 
 const pal = (main, shade, belly, accent, accent2, eye, dark) =>
@@ -297,6 +298,56 @@ export const SPECIES = {
     render: {
       parts: { body: "grub", head: "grub", ears: "antenna", tail: "none", wings: "none", pattern: "stripes", extras: ["spikes"] },
       palette: pal("#7B5BD6", "#4A2E8C", "#D7C8F5", "#A6D94A", "#F3EEFF", "#241838", "#1A1028"),
+    },
+  },
+  solagrou: {
+    id: "solagrou",
+    name: "Solagrou",
+    types: ["feu", "normal"],
+    role: "fusion",
+    baseStats: { hp: 54, atk: 60, def: 48, spa: 50, spd: 48, spe: 58, sta: 64 },
+    catchRate: 45,
+    baseExp: 72,
+    genderRatio: [0.5, 0.45, 0.05],
+    evolve: null,
+    height: "0,7 m",
+    weight: "16 kg",
+    areas: ["Fusion"],
+    description: "Un sanglier dont la crinière et la queue brûlent. Il tient de Solarix et de Grounin.",
+    learnset: [
+      { level: 1, move: "boutoir" },
+      { level: 1, move: "etincelle" },
+      { level: 2, move: "cri" },
+      { level: 2, move: "souffle" },
+    ],
+    render: {
+      parts: { body: "boar", head: "boar", ears: "pointed", tail: "flame", wings: "none", pattern: "none", extras: ["tusks"] },
+      palette: pal("#C47A45", "#8A4A28", "#F0C8A0", "#F27B2C", "#FFD15A", "#3A2418", "#2A160E"),
+    },
+  },
+  solaline: {
+    id: "solaline",
+    name: "Solaline",
+    types: ["feu", "plante"],
+    role: "fusion",
+    baseStats: { hp: 50, atk: 52, def: 48, spa: 66, spd: 56, spe: 60, sta: 56 },
+    catchRate: 45,
+    baseExp: 72,
+    genderRatio: [0.4, 0.5, 0.1],
+    evolve: null,
+    height: "0,6 m",
+    weight: "9 kg",
+    areas: ["Fusion"],
+    description: "Un renard de feu avec un collier de fleur. Sa queue est une feuille. Il tient de Solarix et de Pétaline.",
+    learnset: [
+      { level: 1, move: "griffes" },
+      { level: 1, move: "claque" },
+      { level: 2, move: "etincelle" },
+      { level: 2, move: "poussiere" },
+    ],
+    render: {
+      parts: { body: "fox", head: "fox", ears: "pointed", tail: "leaf", wings: "none", pattern: "none", extras: ["petals"] },
+      palette: pal("#F27B2C", "#C45012", "#FFE0B8", "#F2A3C7", "#3E9B62", "#5A2A12", "#3A1A0C"),
     },
   },
 };

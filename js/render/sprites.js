@@ -1,7 +1,7 @@
 /** Sprites pixel : même taille, agrandis sans flou. */
 
 import { SPECIES_ORDER } from "../data/creatures.js";
-import { battlePlace, timeBand } from "../core/clock.js";
+import { timeBand } from "../core/clock.js";
 
 const images = new Map();
 
@@ -24,19 +24,19 @@ function loadOne(path) {
 
 const CASTS = ["hero", "heroine", "professor", "rival"];
 const DIRS = ["down", "left", "right", "up"];
-const PLACES = ["grass", "town", "water", "cave", "indoor"];
 const BANDS = ["day", "evening", "night"];
+const PROPS = ["house-red", "house-blue", "house-lab", "fountain", "tree", "planter"];
 
-const TILE_SRC = 48;
+const TILE_SRC = 16;
 const TILES = {
-  grass: 0, grass2: 1, flowers: 2, path: 3, tall: 4, water: 5, tree: 6,
-  roofRed: 7, roofBlue: 8, wall: 9, door: 10, doorBlue: 11,
-  floor: 12, floor2: 13, counter: 14, sign: 15, pc: 16, bed: 17, fountain: 18,
-  water2: 19,
+  grass: 0, grass2: 1, path: 2, tall: 4, flowers: 5, water: 6, water2: 7,
+  floor: 8, floor2: 9, wall: 10, window: 11, table: 12, shelf: 13, door: 14,
+  bed: 15, fence: 16, fencePost: 17, sign: 18, roofRed: 19, roofBlue: 20,
 };
 
 export async function loadAllAssets() {
   const paths = ["./assets/tiles/tileset.png"];
+  for (const name of PROPS) paths.push(`./assets/props/${name}.png`);
   for (const id of SPECIES_ORDER) {
     paths.push(`./assets/creatures/${id}-front.png`, `./assets/creatures/${id}-back.png`);
   }
@@ -45,9 +45,7 @@ export async function loadAllAssets() {
       paths.push(`./assets/people/${cast}-${dir}-0.png`, `./assets/people/${cast}-${dir}-1.png`, `./assets/people/${cast}-${dir}-mask.png`);
     }
   }
-  for (const place of PLACES) {
-    for (const band of BANDS) paths.push(`./assets/battle/${place}-${band}.png`);
-  }
+  for (const band of BANDS) paths.push(`./assets/battle/field-${band}.png`);
   await Promise.all(paths.map(async (path) => {
     const img = await loadOne(path);
     if (img) images.set(path, img);
@@ -64,26 +62,28 @@ function blit(ctx, img, dx, dy, dw, dh, sx = 0, sy = 0, sw = img?.width, sh = im
   ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 }
 
-function tileIndex(code, x, y, now = 0) {
+function tileIndex(code, x, y, now = 0, indoors = false) {
   const h = (x * 3 + y) % 2;
   switch (code) {
     case ",": return TILES.flowers;
     case "p": return TILES.path;
     case "t": return TILES.tall;
     case "w": return Math.floor(now * 2) % 2 ? TILES.water2 : TILES.water;
-    case "#": return TILES.grass;
+    case "=": return h ? TILES.fencePost : TILES.fence;
+    case "s": return TILES.sign;
+    case "n": return TILES.window;
+    case "d": return TILES.door;
+    case "c": return TILES.table;
+    case "k": return TILES.shelf;
+    case "m": return TILES.bed;
+    case "f": return h ? TILES.floor2 : TILES.floor;
+    case "b":
+    case "L": return indoors ? TILES.wall : TILES.wall;
     case "r": return TILES.roofRed;
     case "R": return TILES.roofBlue;
-    case "L": return TILES.wall;
-    case "b": return TILES.wall;
-    case "d": return x > 14 ? TILES.doorBlue : TILES.door;
-    case "f": return h ? TILES.floor2 : TILES.floor;
-    case "c": return TILES.counter;
-    case "s": return TILES.sign;
-    case "k": return TILES.pc;
-    case "m": return TILES.bed;
-    case "o": return TILES.fountain;
-    default: return h ? TILES.grass2 : TILES.grass;
+    case "#":
+    case "o": return indoors ? TILES.floor : (h ? TILES.grass2 : TILES.grass);
+    default: return indoors ? (h ? TILES.floor2 : TILES.floor) : (h ? TILES.grass2 : TILES.grass);
   }
 }
 
@@ -96,49 +96,63 @@ export function drawWorld(ctx, map, cam, viewW, viewH, tileSize, now) {
   const x1 = Math.min(map.w - 1, Math.ceil((cam.x + viewW) / tileSize) + 1);
   const y1 = Math.min(map.h - 1, Math.ceil((cam.y + viewH) / tileSize) + 1);
   ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = map.indoors ? "#e4d2b0" : "#6fba43";
+  ctx.fillRect(0, 0, viewW, viewH);
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
-      const index = tileIndex(map.tiles[y][x], x, y, now);
+      const index = tileIndex(map.tiles[y][x], x, y, now, map.indoors);
       blit(ctx, sheet, x * tileSize - cam.x, y * tileSize - cam.y, tileSize, tileSize, index * TILE_SRC, 0, TILE_SRC, TILE_SRC);
     }
   }
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      if (map.tiles[y][x] !== "#") continue;
-      blit(ctx, sheet, x * tileSize - cam.x - 6, y * tileSize - cam.y - 28, tileSize + 12, tileSize + 22, TILES.tree * TILE_SRC, 48, 48, 72);
-    }
-  }
-  if (band === "evening") {
-    ctx.fillStyle = "rgba(190, 90, 30, 0.2)";
+  if (band === "evening" && !map.indoors) {
+    ctx.fillStyle = "rgba(190, 90, 30, 0.16)";
     ctx.fillRect(0, 0, viewW, viewH);
-  } else if (band === "night") {
-    ctx.fillStyle = "rgba(6, 10, 28, 0.5)";
+  } else if (band === "night" && !map.indoors) {
+    ctx.fillStyle = "rgba(6, 10, 28, 0.45)";
     ctx.fillRect(0, 0, viewW, viewH);
     ctx.fillStyle = "#e4ff7a";
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 14; i++) {
       const fx = (i * 83 + Math.floor(now * 18)) % Math.max(1, viewW);
       const fy = (i * 47 + Math.floor(now * 11)) % Math.max(1, viewH);
       ctx.fillRect(fx, fy, 2, 2);
     }
   }
-  if (map.id === "valclair") {
-    ctx.fillStyle = "#1c140c";
-    ctx.font = "700 14px Atkinson Hyperlegible, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("LABO ASTRALIS", 11 * tileSize - cam.x + tileSize / 2, 2.2 * tileSize - cam.y);
-  }
   return true;
 }
 
-export function drawBattleBg(ctx, w, h, mapId) {
-  const img = getImage(`./assets/battle/${battlePlace(mapId)}-${timeBand()}.png`);
+export function drawProp(ctx, prop, cam, tileSize) {
+  const img = getImage(`./assets/props/${prop.sprite}.png`);
+  if (!img) return;
+  const dw = prop.w * tileSize;
+  const dh = dw * (img.height / img.width);
+  const dx = prop.x * tileSize - cam.x;
+  const bottom = (prop.y + prop.h) * tileSize - cam.y;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, Math.round(dx), Math.round(bottom - dh), Math.round(dw), Math.round(dh));
+}
+
+export function drawBattleBg(ctx, w, h) {
+  const band = timeBand();
+  const img = getImage(`./assets/battle/field-${band}.png`);
   ctx.imageSmoothingEnabled = false;
   if (!img) {
     ctx.fillStyle = "#6aaa48";
     ctx.fillRect(0, 0, w, h);
     return;
   }
-  ctx.drawImage(img, 0, 0, w, h);
+  const scale = Math.max(w / img.width, h / img.height);
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  if (band === "night") {
+    const now = performance.now() / 1000;
+    ctx.fillStyle = "#e8ff8a";
+    for (let i = 0; i < 18; i++) {
+      const fx = (i * 97 + Math.floor(now * 24 + i * 11)) % Math.max(1, w);
+      const fy = (i * 53 + Math.floor(now * 15)) % Math.max(1, h);
+      ctx.fillRect(fx, fy, 3, 3);
+    }
+  }
 }
 
 const recolorCache = new Map();
@@ -203,7 +217,7 @@ export function drawPersonSprite(ctx, person, x, y) {
     skin: person.skin || "#e8b48a",
     eye: person.eyes || "#2f5f8a",
   });
-  const h = person.pixelHeight || 58;
+  const h = person.pixelHeight || 46;
   const w = Math.round(base.width * (h / base.height));
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 6), w, h);
