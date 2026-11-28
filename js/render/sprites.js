@@ -27,7 +27,7 @@ const DIRS = ["down", "left", "right", "up"];
 const PLACES = ["grass", "town", "water", "cave", "indoor"];
 const BANDS = ["day", "evening", "night"];
 
-const TILE_SRC = 32;
+const TILE_SRC = 48;
 const TILES = {
   grass: 0, grass2: 1, flowers: 2, path: 3, tall: 4, water: 5, tree: 6,
   roofRed: 7, roofBlue: 8, wall: 9, door: 10, doorBlue: 11,
@@ -105,7 +105,7 @@ export function drawWorld(ctx, map, cam, viewW, viewH, tileSize, now) {
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       if (map.tiles[y][x] !== "#") continue;
-      blit(ctx, sheet, x * tileSize - cam.x - 10, y * tileSize - cam.y - 36, tileSize + 20, tileSize + 28, TILES.tree * TILE_SRC, 32, 32, 48);
+      blit(ctx, sheet, x * tileSize - cam.x - 6, y * tileSize - cam.y - 28, tileSize + 12, tileSize + 22, TILES.tree * TILE_SRC, 48, 48, 72);
     }
   }
   if (band === "evening") {
@@ -203,7 +203,7 @@ export function drawPersonSprite(ctx, person, x, y) {
     skin: person.skin || "#e8b48a",
     eye: person.eyes || "#2f5f8a",
   });
-  const h = person.pixelHeight || 74;
+  const h = person.pixelHeight || 58;
   const w = Math.round(base.width * (h / base.height));
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 6), w, h);

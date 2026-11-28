@@ -49,7 +49,7 @@ function buildValclair() {
   // Étang
   rect(g, 16, 2, 6, 3, "w");
   // Laboratoire
-  rect(g, 8, 1, 6, 2, "r");
+  rect(g, 8, 1, 6, 2, "R");
   rect(g, 8, 3, 6, 2, "b");
   g[4][11] = "d";
   // Rue
@@ -60,7 +60,7 @@ function buildValclair() {
   g[8][4] = "d";
   hline(g, 4, 11, 9, "p");
   // Échoppe
-  rect(g, 16, 6, 6, 2, "r");
+  rect(g, 16, 6, 6, 2, "R");
   rect(g, 16, 8, 6, 1, "b");
   g[8][18] = "d";
   hline(g, 11, 18, 9, "p");
