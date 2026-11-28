@@ -1,7 +1,7 @@
 /** Déplacement case par case, discussions, herbes hautes, dresseurs. */
 
 import { getMap, tileAt, isSolid } from "../data/maps.js";
-import { TILE, drawMap, cameraFor } from "../render/world.js";
+import { cellOf, drawMap, cameraFor } from "../render/world.js";
 import { drawProp } from "../render/sprites.js";
 import { drawPerson } from "../render/actors.js";
 import { heroAppearance } from "../core/state.js";
@@ -230,6 +230,10 @@ export class World {
     }
     const inter = (this.map.interactables || []).find((s) => s.x === x && s.y === y);
     if (inter) {
+      if (inter.kind === "starter") {
+        await this.game.pickStarter();
+        return;
+      }
       if (inter.kind === "pc") {
         await this.game.openStorage();
         return;
@@ -263,10 +267,11 @@ export class World {
         },
       });
     }
+    const cell = cellOf(this.map);
     for (const prop of this.map.props || []) {
       sprites.push({
-        y: (prop.y + prop.h) * TILE,
-        draw: () => drawProp(ctx, prop, cam, TILE),
+        y: (prop.y + prop.h) * cell,
+        draw: () => drawProp(ctx, prop, cam, cell),
       });
     }
     sprites.sort((a, b) => a.y - b.y);
@@ -277,7 +282,8 @@ export class World {
     const t = move ? smooth(Math.min(1, move.t)) : 1;
     const gx = move ? lerp(move.x0, move.x1, t) : x;
     const gy = move ? lerp(move.y0, move.y1, t) : y;
-    return { x: gx * TILE + TILE / 2, y: gy * TILE + TILE * 0.78 };
+    const cell = cellOf(this.map);
+    return { x: gx * cell + cell / 2, y: gy * cell + cell * 0.92 };
   }
 
   mark(ctx, x, y) {

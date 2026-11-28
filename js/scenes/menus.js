@@ -26,7 +26,7 @@ export function showTitle(game) {
   return new Promise((resolve) => {
     const save = loadSave();
     const root = el("div", "screen title-screen");
-    root.append(el("p", "version-tag", "v6"));
+    root.append(el("p", "version-tag", "v7"));
     root.append(el("h1", "logo title-logo", "Ovalis"));
     root.append(el("p", "press-a", "Appuie sur A"));
     const box = el("div", "title-menu");
@@ -74,9 +74,9 @@ export function showCreate(game) {
       ctx.ellipse(w / 2, h * 0.78, w * 0.18, h * 0.05, 0, 0, Math.PI * 2);
       ctx.fill();
       const look = heroAppearance(hero, "down");
-      look.frame = time * 2;
-      look.pixelHeight = Math.round(h * 0.62);
-      drawPerson(ctx, look, w / 2, h * 0.8);
+      look.frame = 0;
+      look.pixelHeight = Math.round(Math.min(h * 0.86, 420));
+      drawPerson(ctx, look, w / 2, h * 0.86);
     });
     let step = 0;
     const renderers = [stepName, stepLook, stepBody, stepColors, stepClothes, stepAccessory, stepDone];

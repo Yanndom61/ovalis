@@ -3,10 +3,15 @@ import { drawProp, drawWorld as drawPixelWorld } from "./sprites.js";
 
 export const TILE = 48;
 
+export function cellOf(map) {
+  return map?.cell || TILE;
+}
+
 export function drawMap(ctx, map, cam, time) {
   const viewW = ctx.canvas.clientWidth || 800;
   const viewH = ctx.canvas.clientHeight || 400;
-  if (drawPixelWorld(ctx, map, cam, viewW, viewH, TILE, time || 0)) return;
+  const cell = cellOf(map);
+  if (drawPixelWorld(ctx, map, cam, viewW, viewH, cell, time || 0)) return;
   const x0 = Math.max(0, Math.floor(cam.x / TILE) - 1);
   const y0 = Math.max(0, Math.floor(cam.y / TILE) - 1);
   const x1 = Math.min(map.w - 1, Math.ceil((cam.x + viewW) / TILE) + 1);
@@ -169,10 +174,11 @@ function flower(ctx, x, y, color) {
 }
 
 export function cameraFor(px, py, map, viewW, viewH) {
+  const cell = cellOf(map);
   let x = px - viewW / 2;
   let y = py - viewH / 2;
-  const maxX = map.w * TILE - viewW;
-  const maxY = map.h * TILE - viewH;
+  const maxX = map.w * cell - viewW;
+  const maxY = map.h * cell - viewH;
   if (maxX <= 0) x = maxX / 2;
   else x = Math.max(0, Math.min(maxX, x));
   if (maxY <= 0) y = maxY / 2;

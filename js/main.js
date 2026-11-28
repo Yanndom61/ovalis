@@ -204,6 +204,21 @@ class Game {
 
   noteStep() { noteStep(this); }
 
+  async pickStarter() {
+    if (this.state.flags.gotStarter) {
+      await this.say(null, "Les trois capsules sont vides. Ton compagnon est déjà avec toi.");
+      return;
+    }
+    const id = await chooseStarter(this);
+    const creature = createCreature(id, 5);
+    receiveCreature(this.state, creature);
+    this.state.flags.gotStarter = id;
+    await this.say("Professeure Astralis", `${creatureName(creature)} a l'air ravi de te suivre !`);
+    giveItem(this.state, "ovalune", 5);
+    giveItem(this.state, "goutte", 3);
+    this.save();
+  }
+
   async playIntro() {
     if (this.state.flags.essai) {
       await essaiIntro(this);
@@ -619,7 +634,7 @@ window.__ovalis = {
       game.state.flags.gotStarter = "nimbleu";
       receiveCreature(game.state, createCreature("nimbleu", 5));
       receiveCreature(game.state, createCreature("solarix", 5));
-      game.world.enter("sentier", 8, 10, "down");
+      game.world.enter("sentier", 16, 4, "down");
       game.mode = "world";
       game.ui.replaceChildren();
     }
@@ -645,4 +660,20 @@ window.__ovalis = {
     receiveCreature(game.state, createCreature(species, level));
   },
   grass() { game.forceEncounter = true; },
+  debugPlace(map, x, y, dir = "down") {
+    if (!game.state) {
+      game.state = freshState({
+        name: "Lino", look: "garcon", skin: 1, hairStyle: "court", hairColor: 0, eyeColor: 0,
+        clothes: "sweat", accessory: "lunettes",
+      }, game.menuSettings);
+      game.state.flags.introDone = true;
+      game.state.flags.gotStarter = "nimbleu";
+      game.state.flags.demoPhase = "done";
+      receiveCreature(game.state, createCreature("nimbleu", 5));
+    }
+    game.inBattle = false;
+    game.mode = "world";
+    game.ui.replaceChildren();
+    game.world.enter(map, x, y, dir);
+  },
 };

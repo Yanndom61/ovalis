@@ -1,6 +1,7 @@
 /** Sprites pixel : même taille, agrandis sans flou. */
 
 import { SPECIES_ORDER } from "../data/creatures.js";
+import { isSolid, tileAt } from "../data/maps.js";
 import { timeBand } from "../core/clock.js";
 
 const images = new Map();
@@ -57,10 +58,13 @@ export async function loadAllAssets() {
   }
   for (const cast of CASTS) {
     for (const dir of DIRS) {
-      paths.push(`./assets/people/${cast}-${dir}-0.png`, `./assets/people/${cast}-${dir}-1.png`, `./assets/people/${cast}-${dir}-mask.png`);
+      for (let frame = 0; frame < 3; frame++) {
+        paths.push(`./assets/people/${cast}-${dir}-${frame}.png`, `./assets/people/${cast}-${dir}-${frame}-mask.png`);
+      }
     }
   }
   for (const band of BANDS) paths.push(`./assets/battle/field-${band}.png`);
+  paths.push("./assets/maps/valclair.png", "./assets/maps/sentier.png", "./assets/maps/lab.png");
   await Promise.all(paths.map(async (path) => {
     const img = await loadOne(path);
     if (img) images.set(path, img);
@@ -165,7 +169,74 @@ function tileIndex(map, x, y, now = 0) {
   }
 }
 
+function debugGrid() {
+  try {
+    return /(?:\?|&)debug=1(?:&|$)/.test(location.search) || globalThis.OVALIS_DEBUG === true;
+  } catch {
+    return false;
+  }
+}
+
+function drawPaintedMap(ctx, map, cam, viewW, viewH, tileSize, now) {
+  const img = map.image && getImage(map.image);
+  if (!img) return false;
+  const mw = map.w * tileSize;
+  const mh = map.h * tileSize;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, Math.round(-cam.x), Math.round(-cam.y), mw, mh);
+  const band = timeBand();
+  if (!map.indoors && band === "evening") {
+    ctx.fillStyle = "rgba(190, 90, 30, 0.18)";
+    ctx.fillRect(0, 0, viewW, viewH);
+  } else if (!map.indoors && band === "night") {
+    ctx.fillStyle = "rgba(4, 8, 28, 0.62)";
+    ctx.fillRect(0, 0, viewW, viewH);
+    ctx.fillStyle = "#e4ff7a";
+    for (let i = 0; i < 14; i++) {
+      const fx = (i * 83 + Math.floor(now * 18)) % Math.max(1, viewW);
+      const fy = (i * 47 + Math.floor(now * 11)) % Math.max(1, viewH);
+      ctx.fillRect(fx, fy, 2, 2);
+    }
+  }
+  if (debugGrid()) {
+    const x0 = Math.max(0, Math.floor(cam.x / tileSize) - 1);
+    const y0 = Math.max(0, Math.floor(cam.y / tileSize) - 1);
+    const x1 = Math.min(map.w - 1, Math.ceil((cam.x + viewW) / tileSize) + 1);
+    const y1 = Math.min(map.h - 1, Math.ceil((cam.y + viewH) / tileSize) + 1);
+    ctx.save();
+    ctx.translate(Math.round(-cam.x), Math.round(-cam.y));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const tile = tileAt(map, x, y);
+        let fill = null;
+        if (tile === "t") fill = "rgba(40, 170, 50, 0.38)";
+        else if (tile === "d" || tile === "D") fill = "rgba(40, 90, 255, 0.45)";
+        else if (tile === "s") fill = "rgba(240, 200, 40, 0.5)";
+        else if (isSolid(map, x, y)) fill = "rgba(220, 30, 30, 0.33)";
+        if (!fill) continue;
+        ctx.fillStyle = fill;
+        ctx.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
+      }
+    }
+    ctx.strokeStyle = "rgba(255, 0, 255, 0.75)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = x0; x <= x1 + 1; x++) {
+      ctx.moveTo(x * tileSize, y0 * tileSize);
+      ctx.lineTo(x * tileSize, (y1 + 1) * tileSize);
+    }
+    for (let y = y0; y <= y1 + 1; y++) {
+      ctx.moveTo(x0 * tileSize, y * tileSize);
+      ctx.lineTo((x1 + 1) * tileSize, y * tileSize);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  return true;
+}
+
 export function drawWorld(ctx, map, cam, viewW, viewH, tileSize, now) {
+  if (drawPaintedMap(ctx, map, cam, viewW, viewH, tileSize, now)) return true;
   const sheet = getImage("./assets/tiles/tileset.png");
   if (!sheet) return false;
   const band = timeBand();
@@ -309,16 +380,16 @@ export function castOf(person) {
 export function drawPersonSprite(ctx, person, x, y) {
   const cast = castOf(person);
   const dir = ["down", "up", "left", "right"].includes(person.dir) ? person.dir : "down";
-  const frame = Math.floor(Math.abs(person.frame || 0)) % 2;
+  const frame = Math.floor(Math.abs(person.frame || 0)) % 3;
   const base = getImage(`./assets/people/${cast}-${dir}-${frame}.png`) || getImage(`./assets/people/${cast}-down-0.png`);
   if (!base) return;
-  const mask = getImage(`./assets/people/${cast}-${dir}-mask.png`);
+  const mask = getImage(`./assets/people/${cast}-${dir}-${frame}-mask.png`);
   const img = recolor(base, mask, `${cast}-${dir}-${frame}`, {
     hair: person.hair || "#1a3060",
     skin: person.skin || "#e8b48a",
     eye: person.eyes || "#2f5f8a",
   });
-  const h = person.pixelHeight || (base.height <= 32 ? base.height * 3 : base.height);
+  const h = person.pixelHeight || 90;
   const w = Math.round(base.width * (h / base.height));
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 6), w, h);

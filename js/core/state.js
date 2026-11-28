@@ -248,7 +248,7 @@ export function freshState(hero, settings) {
       trainers: {},
     },
     dex: { seen: {}, caught: {} },
-    pos: { map: "lab", x: 7, y: 7, dir: "up" },
+    pos: { map: "lab", x: 16, y: 13, dir: "up" },
     playMs: 0,
     settings: { ...defaultSettings(), ...(settings || {}) },
   };

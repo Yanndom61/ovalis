@@ -10,6 +10,7 @@
  */
 
 import { SPECIES } from "./creatures.js";
+import { PAINTED } from "./painted.js";
 
 export const SOLID = new Set(["#", "r", "R", "Q", "G", "b", "L", "n", "H", "w", "c", "s", "k", "h", "m", "o", "F", "V", "z", "="]);
 
@@ -135,7 +136,9 @@ function buildValclair() {
     name: "Valclair",
     music: "town",
     indoors: false,
-    tiles: g.map((row) => row.join("")),
+    cell: PAINTED.valclair.cell,
+    image: PAINTED.valclair.image,
+    tiles: PAINTED.valclair.rows,
     encounters: {
       rate: 0.14,
       table: [
@@ -145,24 +148,17 @@ function buildValclair() {
       ],
     },
     props: [],
-    warps: [
-      { x: 21, y: 5, to: "lab", tx: 7, ty: 7, dir: "up" },
-      { x: 13, y: 6, to: "relais", tx: 7, ty: 7, dir: "up" },
-      { x: 29, y: 6, to: "echoppe", tx: 7, ty: 7, dir: "up" },
-      { x: 5, y: 21, to: "maison", tx: 7, ty: 7, dir: "up" },
-      { x: 12, y: 27, to: "sentier", tx: 8, ty: 1, dir: "down" },
-    ],
+    warps: PAINTED.valclair.warps,
     signs: [
-      { x: 8, y: 7, text: "Relais Vital. On y soigne les compagnons. Ce n'est pas un centre Pokémon." },
-      { x: 24, y: 7, text: "Laboratoire Astralis. Ici, on étudie les compagnons d'Ovalis." },
-      { x: 13, y: 24, text: "Sentier des Roseaux. Portbrume est tout au sud." },
+      { x: 24, y: 6, text: "Laboratoire Astralis. Ici, on étudie les compagnons d'Ovalis." },
+      { x: 14, y: 16, text: "Sentier des Roseaux. Portbrume est tout au sud." },
     ],
     interactables: [],
     npcs: [
       {
         id: "lina",
         name: "Lina",
-        x: 10, y: 9, dir: "down",
+        x: 12, y: 6, dir: "down",
         sprite: person("fille", "long", "#C4473A", "#E8B48A", "#2F5F8A", "jupe"),
         lines: [
           "Les herbes hautes bougent toutes seules. Quelqu'un s'y cache.",
@@ -172,7 +168,7 @@ function buildValclair() {
       {
         id: "tom",
         name: "Tom",
-        x: 20, y: 9, dir: "left",
+        x: 18, y: 6, dir: "left",
         sprite: person("garcon", "court", "#4A3428", "#C68642", "#3E7A3A", "tunic"),
         lines: [
           "J'ai vu un petit renard de feu près du labo. Sa crinière brillait !",
@@ -203,25 +199,31 @@ function buildLab() {
     name: "Laboratoire Astralis",
     music: "town",
     indoors: true,
-    tiles: g.map((r) => r.join("")),
+    cell: PAINTED.lab.cell,
+    image: PAINTED.lab.image,
+    tiles: PAINTED.lab.rows,
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 21, ty: 6, dir: "down" }],
+    warps: PAINTED.lab.warps,
     signs: [],
     interactables: [
       {
-        id: "socle",
-        x: 12, y: 5,
-        lines: [
-          "Un socle vide, gravé d'un ovale.",
-          "Nils dit qu'un jour on y fusionnera deux compagnons. Pour l'instant, il se repose.",
-        ],
+        id: "capsules",
+        x: 15, y: 12,
+        kind: "starter",
+        lines: [],
+      },
+      {
+        id: "capsules-2",
+        x: 16, y: 12,
+        kind: "starter",
+        lines: [],
       },
     ],
     npcs: [
       {
         id: "ardent",
         name: "Professeure Astralis",
-        x: 7, y: 4, dir: "down",
+        x: 19, y: 13, dir: "left",
         sprite: person("fille", "chignon", "#d8dce2", "#e8c4a8", "#5a4632", "blouse", "professor"),
         role: "professor",
         lines: [
@@ -231,7 +233,7 @@ function buildLab() {
       {
         id: "nils",
         name: "Nils",
-        x: 3, y: 6, dir: "right",
+        x: 6, y: 10, dir: "right",
         sprite: person("garcon", "court", "#6B4C9A", "#F6D3B0", "#2F5F8A", "blouse"),
         lines: [
           "Je range des notes sur les œufs et les fusions. Ce n'est pas encore prêt à te montrer.",
@@ -256,7 +258,7 @@ function buildRelais() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 13, ty: 7, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 5, ty: 14, dir: "down" }],
     signs: [],
     interactables: [
       {
@@ -292,7 +294,7 @@ function buildShop() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 29, ty: 7, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 22, ty: 5, dir: "down" }],
     signs: [],
     interactables: [],
     npcs: [
@@ -322,7 +324,7 @@ function buildHouse() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 5, ty: 22, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 6, ty: 5, dir: "down" }],
     signs: [],
     interactables: [
       {
@@ -377,7 +379,9 @@ function buildSentier() {
     name: "Sentier des Roseaux",
     music: "route",
     indoors: false,
-    tiles: g.map((r) => r.join("")),
+    cell: PAINTED.sentier.cell,
+    image: PAINTED.sentier.image,
+    tiles: PAINTED.sentier.rows,
     encounters: {
       rate: 0.17,
       table: [
@@ -390,20 +394,17 @@ function buildSentier() {
         { species: "nebulette", min: 4, max: 5, weight: 2 },
       ],
     },
-    warps: [
-      { x: 8, y: 0, to: "valclair", tx: 12, ty: 26, dir: "up" },
-      { x: 8, y: 31, to: "portbrume", tx: 8, ty: 2, dir: "down" },
-    ],
+    warps: PAINTED.sentier.warps,
     signs: [
-      { x: 9, y: 3, text: "Sentier des Roseaux. Valclair est au nord, Portbrume au sud." },
-      { x: 6, y: 16, text: "Les dresseurs viennent vers toi s'ils te voient. Tu peux aussi leur parler." },
+      { x: 14, y: 3, text: "Sentier des Roseaux. Valclair est au nord, Portbrume au sud." },
+      { x: 18, y: 10, text: "Les dresseurs viennent vers toi s'ils te voient. Tu peux aussi leur parler." },
     ],
     interactables: [],
     npcs: [
       {
         id: "axel",
         name: "Axel Valcor",
-        x: 6, y: 8, dir: "right",
+        x: 14, y: 6, dir: "right",
         sprite: person("garcon", "court", "#f7f7fb", "#f3d2b4", "#6a3e96", "cape", "rival"),
         lines: [
           "Je suis Axel Valcor. Cheveux blancs en pics, manteau noir, écharpe violette.",
@@ -416,7 +417,7 @@ function buildSentier() {
         id: "jules",
         name: "Jules",
         title: "Jeune dresseur",
-        x: 4, y: 12, dir: "right", sight: 3,
+        x: 12, y: 7, dir: "right", sight: 3,
         sprite: person("garcon", "court", "#1C1C1C", "#E8B48A", "#6A3E96", "casquette"),
         before: ["Je m'entraîne ici tous les jours.", "Montre-moi ton compagnon !"],
         after: ["Belle victoire. Je reste ici pour m'entraîner encore."],
@@ -430,7 +431,7 @@ function buildSentier() {
         id: "ines",
         name: "Inès",
         title: "Promeneuse",
-        x: 12, y: 22, dir: "left", sight: 4,
+        x: 20, y: 10, dir: "left", sight: 3,
         sprite: person("fille", "long", "#E0B15A", "#F6D3B0", "#2F5F8A", "jupe"),
         before: ["Tu traverses les herbes, toi aussi ?", "Alors en garde !"],
         after: ["Tu te débrouilles bien. Continue vers le sud, et fais attention."],
@@ -467,7 +468,7 @@ function buildPortbrume() {
     indoors: false,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 8, y: 0, to: "sentier", tx: 8, ty: 30, dir: "up" }],
+    warps: [{ x: 8, y: 0, to: "sentier", tx: 16, ty: 16, dir: "up" }],
     signs: [
       { x: 9, y: 3, text: "Portbrume. Le port, les maisons et les routes au-delà ouvriront plus tard." },
     ],
