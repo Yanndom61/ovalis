@@ -52,7 +52,9 @@ export async function runBattle(game, config) {
   b.foePlate = el("div", "plate foe");
   b.myPlate = el("div", "plate mine");
   b.panel = el("div", "battle-panel");
-  field.append(b.foeCanvas, b.myCanvas, b.foePlate, b.myPlate);
+  const foePad = el("div", "platform foe");
+  const myPad = el("div", "platform mine");
+  field.append(foePad, myPad, b.foeCanvas, b.myCanvas, b.foePlate, b.myPlate);
   root.append(field, b.panel);
   game.ui.append(root);
   hideToast();

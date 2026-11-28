@@ -27,10 +27,12 @@ const DIRS = ["down", "left", "right", "up"];
 const PLACES = ["grass", "town", "water", "cave", "indoor"];
 const BANDS = ["day", "evening", "night"];
 
+const TILE_SRC = 32;
 const TILES = {
   grass: 0, grass2: 1, flowers: 2, path: 3, tall: 4, water: 5, tree: 6,
   roofRed: 7, roofBlue: 8, wall: 9, door: 10, doorBlue: 11,
   floor: 12, floor2: 13, counter: 14, sign: 15, pc: 16, bed: 17, fountain: 18,
+  water2: 19,
 };
 
 export async function loadAllAssets() {
@@ -62,13 +64,13 @@ function blit(ctx, img, dx, dy, dw, dh, sx = 0, sy = 0, sw = img?.width, sh = im
   ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 }
 
-function tileIndex(code, x, y) {
+function tileIndex(code, x, y, now = 0) {
   const h = (x * 3 + y) % 2;
   switch (code) {
     case ",": return TILES.flowers;
     case "p": return TILES.path;
     case "t": return TILES.tall;
-    case "w": return TILES.water;
+    case "w": return Math.floor(now * 2) % 2 ? TILES.water2 : TILES.water;
     case "#": return TILES.grass;
     case "r": return TILES.roofRed;
     case "R": return TILES.roofBlue;
@@ -96,14 +98,14 @@ export function drawWorld(ctx, map, cam, viewW, viewH, tileSize, now) {
   ctx.imageSmoothingEnabled = false;
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
-      const index = tileIndex(map.tiles[y][x], x, y);
-      blit(ctx, sheet, x * tileSize - cam.x, y * tileSize - cam.y, tileSize, tileSize, index * 16, 0, 16, 16);
+      const index = tileIndex(map.tiles[y][x], x, y, now);
+      blit(ctx, sheet, x * tileSize - cam.x, y * tileSize - cam.y, tileSize, tileSize, index * TILE_SRC, 0, TILE_SRC, TILE_SRC);
     }
   }
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       if (map.tiles[y][x] !== "#") continue;
-      blit(ctx, sheet, x * tileSize - cam.x - 12, y * tileSize - cam.y - 26, tileSize + 24, tileSize + 18, TILES.tree * 16, 0, 16, 16);
+      blit(ctx, sheet, x * tileSize - cam.x - 10, y * tileSize - cam.y - 36, tileSize + 20, tileSize + 28, TILES.tree * TILE_SRC, 32, 32, 48);
     }
   }
   if (band === "evening") {
@@ -201,7 +203,7 @@ export function drawPersonSprite(ctx, person, x, y) {
     skin: person.skin || "#e8b48a",
     eye: person.eyes || "#2f5f8a",
   });
-  const h = person.pixelHeight || 56;
+  const h = person.pixelHeight || 74;
   const w = Math.round(base.width * (h / base.height));
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 6), w, h);

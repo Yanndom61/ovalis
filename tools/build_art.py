@@ -1,62 +1,90 @@
 #!/usr/bin/env python3
-"""Sprites pixel d'Ovalis. Toutes les créatures passent par normalize() — voir docs/STYLE-CREATURES.md."""
+"""Sprites pixel façon Nintendo DS : aplats, 4 tons, contour net. Voir docs/STYLE-CREATURES.md."""
 
 from __future__ import annotations
 
-import json
+import math
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets"
-CANVAS = 96
-CONTENT_H = 72
-FEET_Y = 90
-OUTLINE = (42, 16, 12, 255)
-PERSON_H = 56
+CW, CH = 96, 96
+OUTLINE = (36, 18, 14, 255)
 
 
-def darken(c, k=0.62):
-    return tuple(max(0, int(v * k)) for v in c[:3]) + (255,)
+def hex_rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4)) + (255,)
 
 
-def lighten(c, k=0.28):
-    return tuple(min(255, int(v + (255 - v) * k)) for v in c[:3]) + (255,)
+def mix(c, t, toward):
+    return tuple(int(c[i] * (1 - t) + toward[i] * t) for i in range(3)) + (255,)
 
 
-def tones(base):
-    return {"shadow": darken(base), "base": tuple(base[:3]) + (255,), "light": lighten(base), "spec": lighten(base, 0.55)}
+def ramp(base):
+    b = base if len(base) == 4 else base + (255,)
+    return (
+        mix(b, 0.58, (28, 12, 10)),
+        mix(b, 0.34, (28, 12, 10)),
+        b,
+        mix(b, 0.40, (255, 255, 255)),
+        mix(b, 0.68, (255, 255, 255)),
+    )
 
 
 class Pix:
-    def __init__(self, w=CANVAS, h=CANVAS):
+    def __init__(self, w, h):
         self.w, self.h = w, h
         self.im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         self.px = self.im.load()
 
     def put(self, x, y, c):
         x, y = int(x), int(y)
-        if not (0 <= x < self.w and 0 <= y < self.h):
-            return
-        col = tuple(c[:3]) + (c[3] if len(c) > 3 else 255,)
-        if col[3]:
-            self.px[x, y] = col
-
-    def ellipse(self, cx, cy, rx, ry, c):
-        if rx <= 0 or ry <= 0:
-            return
-        for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
-            for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
-                if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1:
-                    self.put(x, y, c)
+        if 0 <= x < self.w and 0 <= y < self.h and c[3]:
+            self.px[x, y] = c
 
     def rect(self, x, y, w, h, c):
         for yy in range(int(y), int(y + h)):
             for xx in range(int(x), int(x + w)):
                 self.put(xx, yy, c)
 
-    def tri(self, pts, c):
+    def ellipse(self, cx, cy, rx, ry, c):
+        if rx <= 0 or ry <= 0:
+            return
+        for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+            for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+                if ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1:
+                    self.put(x, y, c)
+
+    def disc(self, cx, cy, rx, ry, base):
+        colors = ramp(base)
+        self.ellipse(cx, cy, rx + 1.15, ry + 1.15, OUTLINE)
+        for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+            for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+                nx = (x + 0.5 - cx) / rx
+                ny = (y + 0.5 - cy) / ry
+                d = nx * nx + ny * ny
+                if d > 1:
+                    continue
+                z = math.sqrt(max(0.0, 1 - d))
+                nd = -nx * 0.62 + -ny * 0.78 + z * 0.45
+                if nd > 0.82:
+                    col = colors[4]
+                elif nd > 0.42:
+                    col = colors[3]
+                elif nd > 0.02:
+                    col = colors[2]
+                elif nd > -0.38:
+                    col = colors[1]
+                else:
+                    col = colors[0]
+                self.put(x, y, col)
+        # reflet dur, en haut à gauche
+        self.ellipse(cx - rx * 0.32, cy - ry * 0.38, max(1.2, rx * 0.16), max(1.0, ry * 0.12), colors[4])
+
+    def poly(self, pts, c):
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
 
@@ -66,313 +94,392 @@ class Pix:
         for y in range(int(min(ys)) - 1, int(max(ys)) + 2):
             for x in range(int(min(xs)) - 1, int(max(xs)) + 2):
                 p = (x + 0.5, y + 0.5)
-                s = [side(pts[i], pts[(i + 1) % 3], p) for i in range(3)]
+                s = [side(pts[i], pts[(i + 1) % len(pts)], p) for i in range(len(pts))]
                 if all(v >= 0 for v in s) or all(v <= 0 for v in s):
                     self.put(x, y, c)
 
-    def eye(self, x, y, iris):
-        self.ellipse(x, y, 4.2, 4.8, (255, 248, 240, 255))
-        self.ellipse(x + 0.3, y + 0.4, 2.4, 2.7, tuple(iris[:3]) + (255,))
-        self.ellipse(x + 0.5, y + 0.6, 1.3, 1.5, (22, 14, 12, 255))
-        self.put(x - 1, y - 2, (255, 255, 255, 255))
+    def shade_poly(self, pts, base):
+        colors = ramp(base)
+        # contour : on gonfle un peu en dessinant d'abord le polygone en contour via un disque n'est pas pratique.
+        self.poly(pts, OUTLINE)
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        y0, y1 = min(ys), max(ys)
 
-    def blob(self, cx, cy, rx, ry, base):
-        t = tones(base)
-        self.ellipse(cx + 1, cy + 1, rx, ry, t["shadow"])
-        self.ellipse(cx, cy, rx, ry, t["base"])
-        self.ellipse(cx - rx * 0.28, cy - ry * 0.32, rx * 0.58, ry * 0.5, t["light"])
-        if rx > 6:
-            self.ellipse(cx - rx * 0.35, cy - ry * 0.42, max(1.4, rx * 0.2), max(1.2, ry * 0.16), t["spec"])
+        def side(a, b, p):
+            return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
 
+        for y in range(int(y0), int(y1) + 1):
+            for x in range(int(min(xs)), int(max(xs)) + 1):
+                p = (x + 0.5, y + 0.5)
+                s = [side(pts[i], pts[(i + 1) % len(pts)], p) for i in range(len(pts))]
+                if not (all(v >= 0 for v in s) or all(v <= 0 for v in s)):
+                    continue
+                t = 0 if y1 == y0 else (y - y0) / (y1 - y0)
+                # lumière en haut
+                if t < 0.22:
+                    col = colors[3]
+                elif t < 0.55:
+                    col = colors[2]
+                elif t < 0.8:
+                    col = colors[1]
+                else:
+                    col = colors[0]
+                self.put(x, y, col)
 
-def outline(im):
-    px = im.load()
-    w, h = im.size
-    add = []
-    for y in range(h):
-        for x in range(w):
-            if px[x, y][3] < 128:
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    nx, ny = x + dx, y + dy
-                    if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3] >= 128:
-                        add.append((x, y))
-                        break
-    for x, y in add:
-        px[x, y] = OUTLINE
-    return im
+    def eye(self, x, y, iris, scale=1.0):
+        s = scale
+        self.ellipse(x, y, 4.6 * s, 5.2 * s, (255, 250, 245, 255))
+        self.ellipse(x, y, 4.6 * s, 5.2 * s, OUTLINE)  # will be filled over
+        self.disc(x, y, 4.2 * s, 4.8 * s, (255, 250, 245, 255))
+        self.ellipse(x + 0.4 * s, y + 0.5 * s, 2.3 * s, 2.7 * s, iris)
+        self.ellipse(x + 0.5 * s, y + 0.7 * s, 1.25 * s, 1.45 * s, (18, 10, 10, 255))
+        self.ellipse(x - 1.5 * s, y - 1.7 * s, 1.15 * s, 1.15 * s, (255, 255, 255, 255))
+        # paupière
+        self.ellipse(x, y - 3.6 * s, 4.4 * s, 1.3 * s, OUTLINE)
 
+    def ring(self, cx, cy, r, col, width=1.4):
+        for y in range(int(cy - r - 2), int(cy + r + 3)):
+            for x in range(int(cx - r - 2), int(cx + r + 3)):
+                d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+                if r - width <= d <= r + 0.4:
+                    self.put(x, y, col)
 
-def harden(im):
-    rgba = im.convert("RGBA")
-    q = rgba.convert("RGB").quantize(colors=28, method=Image.Quantize.MEDIANCUT).convert("RGBA")
-    src, dst = rgba.load(), q.load()
-    w, h = q.size
-    for y in range(h):
-        for x in range(w):
-            if src[x, y][3] < 40:
-                dst[x, y] = (0, 0, 0, 0)
-            else:
-                r, g, b, _ = dst[x, y]
-                dst[x, y] = (r, g, b, 255)
-    return q
-
-
-def normalize(im, content_h=CONTENT_H):
-    im = im.convert("RGBA")
-    bb = im.getbbox()
-    if not bb:
-        return Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-    im = im.crop(bb)
-    ratio = content_h / im.size[1]
-    nw = max(1, int(round(im.size[0] * ratio)))
-    im = harden(im.resize((nw, content_h), Image.Resampling.NEAREST))
-    canvas = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-    canvas.paste(im, ((CANVAS - nw) // 2, max(0, FEET_Y - content_h)), im)
-    return canvas
+    def line(self, x0, y0, x1, y1, c, w=1):
+        steps = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+        for i in range(steps):
+            t = i / max(1, steps - 1)
+            x = x0 + (x1 - x0) * t
+            y = y0 + (y1 - y0) * t
+            self.ellipse(x, y, w, w, c)
 
 
-def flame(p, x, y, s=1):
-    p.ellipse(x, y, 5 * s, 9 * s, (220, 70, 20, 255))
-    p.ellipse(x, y - 3 * s, 3.5 * s, 6 * s, (255, 170, 40, 255))
-    p.ellipse(x, y - 6 * s, 2 * s, 3 * s, (255, 236, 160, 255))
+def shadow(p, cx, y, rx=16):
+    p.ellipse(cx, y, rx, 4.2, (20, 24, 28, 90))
 
 
-def solarix(back=False):
-    p = Pix()
-    p.blob(34, 62, 14, 16, (210, 60, 28))
-    flame(p, 24, 46, 1.15)
-    p.blob(50, 58, 20, 18, (220, 64, 32))
-    p.ellipse(50, 64, 11, 8, (255, 186, 140, 255))
-    p.ellipse(40, 74, 6, 4, (160, 48, 28, 255))
-    p.ellipse(62, 74, 6, 4, (160, 48, 28, 255))
-    p.put(39, 76, (255, 220, 190, 255))
-    p.put(63, 76, (255, 220, 190, 255))
-    if back:
-        p.tri([(38, 46), (24, 10), (48, 40)], (196, 48, 28, 255))
-        p.tri([(62, 46), (80, 8), (52, 40)], (196, 48, 28, 255))
-        flame(p, 28, 14, 0.8)
-        flame(p, 74, 12, 0.8)
-        p.ellipse(48, 48, 8, 6, (255, 150, 90, 255))
+def flame(p, cx, cy, s=1.0):
+    p.shade_poly(
+        [(cx, cy - 16 * s), (cx - 8 * s, cy + 6 * s), (cx + 8 * s, cy + 6 * s)],
+        hex_rgb("#ff7a18"),
+    )
+    p.shade_poly(
+        [(cx, cy - 10 * s), (cx - 4 * s, cy + 4 * s), (cx + 4 * s, cy + 4 * s)],
+        hex_rgb("#ffe14a"),
+    )
+
+
+def leaf(p, cx, cy, s=1.0, rot=0):
+    ang = math.radians(rot)
+    def r(x, y):
+        return (cx + x * math.cos(ang) - y * math.sin(ang), cy + x * math.sin(ang) + y * math.cos(ang))
+    p.shade_poly([r(0, -12 * s), r(-5 * s, 4 * s), r(5 * s, 4 * s)], hex_rgb("#2f8a32"))
+    p.line(*r(0, -8 * s), *r(0, 3 * s), hex_rgb("#1c5a20"), 0.7)
+
+
+def save(im, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+
+
+# --- créatures -----------------------------------------------------------------
+
+def solarix(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90, 18)
+    # queue attachée, pointe en flamme
+    p.disc(70, 72, 12, 9, hex_rgb("#c42822"))
+    p.shade_poly([(62, 74), (84, 58), (92, 78), (70, 82)], hex_rgb("#e23a2e"))
+    p.shade_poly([(86, 48), (78, 66), (96, 64)], hex_rgb("#ff6a1a"))
+    p.shade_poly([(88, 40), (82, 56), (94, 54)], hex_rgb("#ffe14a"))
+    p.disc(46, 70, 22, 18, hex_rgb("#e23a2e"))
+    p.disc(32, 86, 7, 5, hex_rgb("#c42e24"))
+    p.disc(60, 86, 7, 5, hex_rgb("#c42e24"))
+    if front:
+        p.disc(46, 78, 13, 10, hex_rgb("#f6d2a8"))
+        p.disc(44, 42, 20, 16, hex_rgb("#ef4a38"))
+        # oreilles plantées dans la tête, braise au bout
+        p.shade_poly([(30, 40), (18, 12), (40, 32)], hex_rgb("#e23a2e"))
+        p.shade_poly([(58, 38), (74, 10), (50, 30)], hex_rgb("#e23a2e"))
+        p.shade_poly([(26, 28), (20, 12), (34, 26)], hex_rgb("#ffb15a"))
+        p.shade_poly([(62, 26), (70, 12), (54, 26)], hex_rgb("#ffb15a"))
+        p.shade_poly([(22, 16), (18, 8), (28, 16)], hex_rgb("#ff5a1a"))
+        p.shade_poly([(68, 14), (74, 6), (62, 16)], hex_rgb("#ff5a1a"))
+        p.shade_poly([(20, 10), (18, 6), (24, 12)], hex_rgb("#ffe14a"))
+        p.shade_poly([(70, 8), (74, 4), (66, 12)], hex_rgb("#ffe14a"))
+        p.disc(28, 48, 5, 3.5, hex_rgb("#ff8a78"))
+        p.disc(60, 48, 5, 3.5, hex_rgb("#ff8a78"))
+        p.shade_poly([(44, 24), (40, 32), (48, 32)], hex_rgb("#ffe9a0"))
+        p.eye(34, 42, hex_rgb("#3a2418"), 1.05)
+        p.eye(54, 42, hex_rgb("#3a2418"), 1.05)
+        p.ellipse(44, 50, 2.2, 1.4, hex_rgb("#5a241c"))
     else:
-        p.blob(48, 34, 16, 15, (220, 64, 32))
-        p.tri([(34, 36), (22, 8), (44, 30)], (200, 52, 30, 255))
-        p.tri([(62, 36), (76, 6), (54, 30)], (200, 52, 30, 255))
-        p.tri([(32, 30), (26, 14), (40, 28)], (255, 176, 140, 255))
-        p.tri([(64, 30), (70, 12), (56, 28)], (255, 176, 140, 255))
-        flame(p, 26, 12, 0.7)
-        flame(p, 72, 10, 0.75)
-        p.ellipse(48, 30, 4, 5, (255, 196, 60, 255))
-        p.ellipse(48, 28, 2, 3, (255, 236, 160, 255))
-        p.eye(40, 34, (90, 40, 20))
-        p.eye(56, 34, (90, 40, 20))
-        p.ellipse(50, 42, 3, 2, (90, 30, 24, 255))
-    return outline(p.im)
+        p.disc(46, 74, 12, 9, hex_rgb("#b4231c"))
+        p.disc(46, 38, 16, 13, hex_rgb("#c42822"))
+        p.shade_poly([(34, 36), (24, 14), (44, 30)], hex_rgb("#e23a2e"))
+        p.shade_poly([(58, 34), (72, 12), (50, 28)], hex_rgb("#e23a2e"))
+        p.shade_poly([(28, 20), (24, 12), (34, 22)], hex_rgb("#ff5a1a"))
+        p.shade_poly([(66, 18), (72, 10), (60, 20)], hex_rgb("#ff5a1a"))
+        p.shade_poly([(58, 34), (78, 18), (86, 48), (64, 58)], hex_rgb("#ff6a1a"))
+        p.shade_poly([(74, 16), (84, 8), (88, 28)], hex_rgb("#ffe14a"))
+    return p.im
 
 
-def nimbleu(back=False):
-    p = Pix()
-    gill = (36, 140, 200)
-    p.blob(48, 60, 20, 16, (72, 200, 206))
-    p.ellipse(48, 66, 10, 7, (210, 236, 240, 255))
-    p.ellipse(48, 68, 5, 4, (255, 255, 255, 255))
-    for dx, dy, rot in ((-14, 4, -0.4), (-16, 12, 0.2), (14, 4, 0.4), (16, 12, -0.2)):
-        p.ellipse(48 + dx, 42 + dy, 8, 4, tones(gill)["base"])
-        p.ellipse(48 + dx, 40 + dy, 4, 2, tones(gill)["light"])
-    p.blob(48, 32, 14, 13, (80, 206, 214))
-    p.ellipse(48, 20, 7, 10, tones(gill)["base"])
-    p.ellipse(46, 16, 3, 5, tones(gill)["light"])
-    p.ellipse(36, 74, 5, 4, (40, 120, 140, 255))
-    p.ellipse(60, 74, 5, 4, (40, 120, 140, 255))
-    p.ellipse(22, 64, 8, 5, (56, 170, 190, 255))
-    if not back:
-        p.eye(42, 32, (20, 70, 140))
-        p.eye(56, 32, (20, 70, 140))
-        p.ellipse(50, 40, 3, 1, (40, 90, 110, 255))
-    return outline(p.im)
+def nimbleu(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90, 18)
+    p.disc(76, 74, 12, 7, hex_rgb("#1a7e88"))
+    p.disc(88, 70, 5, 4, hex_rgb("#9af0e8"))
+    p.disc(48, 72, 24, 16, hex_rgb("#2aa8b0"))
+    p.disc(48, 78, 14, 9, hex_rgb("#e8fff8"))
+    p.disc(32, 86, 6, 4.5, hex_rgb("#1c7f88"))
+    p.disc(62, 86, 6, 4.5, hex_rgb("#1c7f88"))
+    if front:
+        p.disc(48, 44, 22, 15, hex_rgb("#3ec4c4"))
+        # branchies en franges
+        for side in (-1, 1):
+            for i, dy in enumerate((-8, 0, 8)):
+                p.shade_poly(
+                    [(48 + side * 16, 42 + dy), (48 + side * 30, 36 + dy), (48 + side * 28, 46 + dy), (48 + side * 16, 48 + dy)],
+                    hex_rgb("#ff8fb0" if i != 1 else "#ffd6e4"),
+                )
+        p.shade_poly([(48, 16), (36, 36), (60, 36)], hex_rgb("#7ee0ea"))
+        p.eye(38, 44, hex_rgb("#16324a"), 1.1)
+        p.eye(58, 44, hex_rgb("#16324a"), 1.1)
+        p.ellipse(48, 52, 4.2, 2.2, hex_rgb("#0e4a52"))
+        p.disc(48, 80, 5.2, 5.2, hex_rgb("#f4fbff"))
+        p.ellipse(46, 78, 1.5, 1.5, (255, 255, 255, 255))
+    else:
+        p.disc(48, 42, 18, 14, hex_rgb("#1f8f96"))
+        for side in (-1, 1):
+            p.shade_poly([(48 + side * 10, 40), (48 + side * 26, 30), (48 + side * 22, 48)], hex_rgb("#ff8fb0"))
+        p.disc(48, 36, 8, 6, hex_rgb("#7ee0ea"))
+        p.disc(48, 78, 4, 4, hex_rgb("#f4fbff"))
+    return p.im
 
 
-def verdelin(back=False):
-    p = Pix()
-    leaf = (46, 130, 52)
-    p.blob(48, 62, 22, 16, (110, 186, 70))
-    p.ellipse(48, 66, 12, 8, (210, 230, 150, 255))
-    spines = [(-10, -8), (0, -12), (10, -8), (-16, 0), (16, 0), (-8, 4), (8, 4), (0, 2), (-4, -4), (4, -2)]
-    for i, (dx, dy) in enumerate(spines):
-        col = tones(leaf)["base"] if i % 2 == 0 else tones(leaf)["light"]
-        p.tri([(48 + dx, 40 + dy - 8), (48 + dx - 5, 50 + dy), (48 + dx + 5, 50 + dy)], col)
-    p.ellipse(48, 18, 5, 7, (230, 120, 156, 255))
-    p.ellipse(48, 16, 3, 4, (255, 180, 200, 255))
-    p.ellipse(34, 36, 4, 5, (90, 160, 60, 255))
-    p.ellipse(62, 36, 4, 5, (90, 160, 60, 255))
-    p.ellipse(36, 76, 5, 4, (70, 120, 48, 255))
-    p.ellipse(60, 76, 5, 4, (70, 120, 48, 255))
-    if not back:
-        p.eye(42, 46, (40, 70, 30))
-        p.eye(56, 46, (40, 70, 30))
-        p.ellipse(49, 52, 3, 2, (80, 50, 40, 255))
-    return outline(p.im)
+def verdelin(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90, 18)
+    # masse de feuilles, comme un hérisson
+    for ang in range(0, 360, 18):
+        rad = math.radians(ang - 90)
+        leaf(p, 48 + math.cos(rad) * 24, 60 + math.sin(rad) * 20, 1.2, ang)
+    p.disc(48, 62, 20, 18, hex_rgb("#3aaa45"))
+    p.disc(48, 70, 12, 10, hex_rgb("#e7f6c8"))
+    p.disc(34, 84, 6, 5, hex_rgb("#2d7a32"))
+    p.disc(62, 84, 6, 5, hex_rgb("#2d7a32"))
+    if front:
+        p.disc(48, 46, 14, 12, hex_rgb("#46c056"))
+        p.disc(48, 22, 6.5, 7, hex_rgb("#f48ab0"))
+        p.shade_poly([(48, 10), (42, 22), (54, 22)], hex_rgb("#ffb4cc"))
+        p.disc(48, 18, 2.6, 2.6, hex_rgb("#fff0f4"))
+        p.eye(41, 46, hex_rgb("#204018"), 0.9)
+        p.eye(55, 46, hex_rgb("#204018"), 0.9)
+        p.ellipse(48, 52, 2.2, 1.3, hex_rgb("#245028"))
+    else:
+        p.disc(48, 48, 16, 14, hex_rgb("#2d8a38"))
+        for x, y in ((36, 30), (48, 24), (60, 30), (30, 46), (66, 46)):
+            leaf(p, x, y, 0.85, -90)
+        p.disc(48, 18, 5, 6, hex_rgb("#f48ab0"))
+    return p.im
 
 
-def quadruped(base, belly, accent, back, face):
-    p = Pix()
-    t = tones(base)
-    p.blob(48, 60, 24, 18, base)
-    p.ellipse(48, 64, 13, 9, tones(belly)["base"])
-    p.ellipse(36, 76, 6, 4, t["shadow"])
-    p.ellipse(60, 76, 6, 4, t["shadow"])
-    p.blob(48, 36, 15, 14, base)
-    p.ellipse(32, 26, 5, 6, t["base"])
-    p.ellipse(64, 26, 5, 6, t["base"])
-    p.ellipse(32, 28, 2, 3, tones(belly)["light"])
-    p.ellipse(64, 28, 2, 3, tones(belly)["light"])
-    face(p, t, accent, back)
-    return outline(p.im)
+def grounin(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90, 18)
+    p.disc(72, 72, 8, 6, hex_rgb("#c47a48"))  # queue
+    p.disc(48, 66, 26, 22, hex_rgb("#d4925a"))
+    p.disc(48, 74, 16, 12, hex_rgb("#f0c090"))
+    p.disc(30, 84, 8, 6, hex_rgb("#a86840"))
+    p.disc(66, 84, 8, 6, hex_rgb("#a86840"))
+    p.disc(48, 40, 20, 16, hex_rgb("#e0a06a"))
+    # groin
+    p.disc(48, 52, 12, 8, hex_rgb("#f0b48a"))
+    p.ellipse(43, 52, 1.6, 2.0, hex_rgb("#6a4030"))
+    p.ellipse(53, 52, 1.6, 2.0, hex_rgb("#6a4030"))
+    # défenses
+    p.shade_poly([(36, 50), (30, 64), (38, 56)], hex_rgb("#f4efe4"))
+    p.shade_poly([(60, 50), (66, 64), (58, 56)], hex_rgb("#f4efe4"))
+    # oreilles
+    p.shade_poly([(30, 32), (24, 16), (38, 30)], hex_rgb("#e0a06a"))
+    p.shade_poly([(66, 32), (72, 16), (58, 30)], hex_rgb("#e0a06a"))
+    if front:
+        p.eye(36, 36, hex_rgb("#3a2418"), 0.85)
+        p.eye(60, 36, hex_rgb("#3a2418"), 0.85)
+        p.line(30, 32, 40, 34, OUTLINE, 0.8)
+        p.line(66, 32, 56, 34, OUTLINE, 0.8)
+    else:
+        p.disc(48, 36, 10, 7, hex_rgb("#b87448"))
+    return p.im
 
 
-def grounin(back=False):
-    def face(p, t, accent, back):
-        p.ellipse(56, 40, 7, 5, (244, 200, 176, 255))
-        p.put(54, 40, (110, 60, 48, 255))
-        p.put(58, 40, (110, 60, 48, 255))
-        p.ellipse(24, 64, 5, 3, t["shadow"])
-        if not back:
-            p.eye(40, 34, (70, 42, 30))
-            p.eye(52, 34, (70, 42, 30))
-    return quadruped((196, 124, 80), (244, 214, 186), (255, 250, 245), back, face)
+def mouettine(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90)
+    # ailes
+    p.shade_poly([(20, 58), (4, 40), (28, 50)], hex_rgb("#3aa0d8"))
+    p.shade_poly([(76, 58), (92, 40), (68, 50)], hex_rgb("#3aa0d8"))
+    p.disc(18, 52, 8, 4, hex_rgb("#e8f6ff"))
+    p.disc(78, 52, 8, 4, hex_rgb("#e8f6ff"))
+    p.disc(48, 64, 18, 16, hex_rgb("#f7fbff"))
+    p.disc(48, 70, 10, 8, hex_rgb("#d8e8f4"))
+    # pattes
+    p.line(40, 78, 36, 88, hex_rgb("#f0a040"), 1.2)
+    p.line(56, 78, 60, 88, hex_rgb("#f0a040"), 1.2)
+    p.disc(48, 40, 14, 12, hex_rgb("#fffef8"))
+    # bec
+    p.shade_poly([(48, 46), (40, 52), (56, 52)], hex_rgb("#f0a020"))
+    # huppe
+    p.shade_poly([(48, 18), (42, 32), (54, 32)], hex_rgb("#ffe14a"))
+    if front:
+        p.eye(40, 38, hex_rgb("#1a3050"), 0.9)
+        p.eye(56, 38, hex_rgb("#1a3050"), 0.9)
+    else:
+        p.disc(48, 38, 8, 5, hex_rgb("#d0e4f4"))
+        p.shade_poly([(48, 22), (40, 36), (56, 36)], hex_rgb("#3aa0d8"))
+    return p.im
 
 
-def mouettine(back=False):
-    p = Pix()
-    wing = tones((90, 154, 200))
-    p.ellipse(26, 50, 13, 7, wing["base"])
-    p.ellipse(22, 48, 5, 3, wing["light"])
-    p.ellipse(70, 50, 13, 7, wing["base"])
-    p.ellipse(74, 48, 5, 3, wing["light"])
-    p.blob(48, 58, 16, 15, (240, 246, 250))
-    p.ellipse(48, 62, 8, 6, (255, 255, 255, 255))
-    p.blob(48, 34, 12, 11, (240, 246, 250))
-    p.ellipse(48, 20, 3, 6, (250, 200, 70, 255))
-    if not back:
-        p.tri([(46, 36), (66, 40), (48, 44)], (240, 186, 50, 255))
-        p.eye(42, 32, (36, 70, 130))
-        p.eye(55, 32, (36, 70, 130))
-    p.ellipse(40, 76, 4, 3, (230, 150, 40, 255))
-    p.ellipse(56, 76, 4, 3, (230, 150, 40, 255))
-    return outline(p.im)
+def taupion(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90, 18)
+    p.disc(48, 70, 28, 16, hex_rgb("#8a6248"))
+    p.disc(48, 74, 16, 8, hex_rgb("#c49a78"))
+    # griffes
+    for x in (24, 34, 62, 72):
+        p.shade_poly([(x, 78), (x - 3, 90), (x + 3, 90)], hex_rgb("#f0e0c8"))
+    p.disc(48, 46, 18, 14, hex_rgb("#a07858"))
+    p.disc(48, 54, 10, 7, hex_rgb("#f0a0b0"))  # nez
+    p.ellipse(45, 54, 1.2, 1.6, hex_rgb("#6a3040"))
+    p.ellipse(51, 54, 1.2, 1.6, hex_rgb("#6a3040"))
+    if front:
+        p.eye(36, 42, hex_rgb("#2a1810"), 0.55)
+        p.eye(60, 42, hex_rgb("#2a1810"), 0.55)
+    else:
+        p.disc(48, 48, 12, 8, hex_rgb("#6a4838"))
+    return p.im
 
 
-def taupion(back=False):
-    p = Pix()
-    t = tones((146, 100, 66))
-    p.blob(48, 58, 22, 18, (146, 100, 66))
-    p.ellipse(48, 64, 12, 8, (214, 176, 140, 255))
-    p.ellipse(24, 66, 11, 6, t["shadow"])
-    p.ellipse(72, 66, 11, 6, t["shadow"])
-    for x in (18, 22, 26, 70, 74, 78):
-        p.put(x, 62, (70, 46, 32, 255))
-    p.blob(48, 36, 15, 13, (146, 100, 66))
-    p.ellipse(34, 24, 4, 3, t["shadow"])
-    p.ellipse(62, 24, 4, 3, t["shadow"])
-    if not back:
-        p.ellipse(58, 40, 6, 4, (236, 140, 150, 255))
-        p.eye(40, 34, (50, 30, 20))
-        p.eye(50, 34, (50, 30, 20))
-    p.ellipse(36, 76, 6, 4, (90, 60, 40, 255))
-    p.ellipse(60, 76, 6, 4, (90, 60, 40, 255))
-    return outline(p.im)
+def lampyrin(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90)
+    # pattes
+    for x in (30, 40, 56, 66):
+        p.line(x, 70, x - 4, 88, hex_rgb("#2a2418"), 1.1)
+    # abdomen lumineux
+    p.disc(48, 72, 14, 12, hex_rgb("#d6f25a"))
+    p.ellipse(48, 70, 6, 4, hex_rgb("#f8ffb0"))
+    # carapace
+    p.disc(48, 48, 20, 16, hex_rgb("#3c4a28"))
+    p.line(48, 34, 48, 62, hex_rgb("#243018"), 1.0)
+    p.disc(48, 44, 8, 4, hex_rgb("#6a8440"))
+    # tête
+    p.disc(48, 30, 10, 8, hex_rgb("#2a3420"))
+    p.line(40, 24, 34, 12, hex_rgb("#1c2414"), 0.8)
+    p.line(56, 24, 62, 12, hex_rgb("#1c2414"), 0.8)
+    if front:
+        p.eye(42, 30, hex_rgb("#e8ff70"), 0.7)
+        p.eye(54, 30, hex_rgb("#e8ff70"), 0.7)
+    else:
+        p.disc(48, 46, 12, 8, hex_rgb("#243018"))
+        p.disc(48, 74, 8, 6, hex_rgb("#f4ff9a"))
+    return p.im
 
 
-def lampyrin(back=False):
-    p = Pix()
-    body = tones((64, 112, 30))
-    shell = tones((190, 210, 56))
-    p.blob(48, 60, 22, 15, (64, 112, 30))
-    p.ellipse(48, 52, 16, 11, shell["base"])
-    p.ellipse(44, 48, 7, 5, (255, 240, 140, 255))
-    p.ellipse(40, 46, 3, 2, (255, 255, 220, 255))
-    p.rect(47, 46, 2, 12, (36, 64, 18, 255))
-    p.blob(48, 34, 10, 9, (64, 112, 30))
-    if not back:
-        p.eye(43, 33, (24, 40, 16))
-        p.eye(54, 33, (24, 40, 16))
-    p.put(36, 22, body["shadow"])
-    p.put(34, 18, shell["spec"])
-    p.put(60, 22, body["shadow"])
-    p.put(62, 18, shell["spec"])
-    for x in (30, 40, 48, 56, 66):
-        p.ellipse(x, 74, 3, 2, body["shadow"])
-    return outline(p.im)
+def petaline(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90)
+    # tige et feuilles
+    p.line(48, 50, 48, 88, hex_rgb("#2f8a32"), 2.2)
+    leaf(p, 34, 70, 0.9, -40)
+    leaf(p, 64, 74, 0.9, 40)
+    # pétales
+    for ang in range(0, 360, 45):
+        rad = math.radians(ang - 90)
+        p.disc(48 + math.cos(rad) * 14, 36 + math.sin(rad) * 12, 8, 6, hex_rgb("#ff8ab0"))
+    p.disc(48, 36, 10, 9, hex_rgb("#ffe07a"))
+    if front:
+        p.eye(44, 36, hex_rgb("#5a2840"), 0.7)
+        p.eye(52, 36, hex_rgb("#5a2840"), 0.7)
+        p.ellipse(48, 40, 1.6, 1.0, hex_rgb("#a04060"))
+    else:
+        p.disc(48, 36, 8, 7, hex_rgb("#ffb0c8"))
+    return p.im
 
 
-def petaline(back=False):
-    p = Pix()
-    import math
-    stem = tones((52, 138, 70))
-    pet = tones((236, 150, 182))
-    p.ellipse(48, 66, 7, 12, stem["base"])
-    p.ellipse(34, 62, 9, 4, stem["base"])
-    p.ellipse(62, 62, 9, 4, stem["light"])
-    p.ellipse(38, 78, 5, 3, stem["shadow"])
-    p.ellipse(58, 78, 5, 3, stem["shadow"])
-    for i in range(6):
-        ang = i * math.pi / 3 - math.pi / 2
-        p.ellipse(48 + math.cos(ang) * 12, 36 + math.sin(ang) * 11, 8, 9, pet["base"] if i % 2 == 0 else pet["light"])
-    p.ellipse(48, 36, 8, 8, (255, 230, 210, 255))
-    if not back:
-        p.eye(44, 35, (130, 50, 80))
-        p.eye(53, 35, (130, 50, 80))
-    return outline(p.im)
+def rocadon(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90, 20)
+    p.disc(48, 78, 26, 12, hex_rgb("#8a9098"))
+    p.disc(30, 84, 10, 7, hex_rgb("#6a7078"))
+    p.disc(66, 84, 10, 7, hex_rgb("#6a7078"))
+    # bras
+    p.disc(22, 62, 8, 10, hex_rgb("#9aa0a8"))
+    p.disc(74, 62, 8, 10, hex_rgb("#9aa0a8"))
+    p.disc(48, 58, 22, 18, hex_rgb("#b0b6be"))
+    # mousse
+    p.disc(40, 64, 6, 3, hex_rgb("#4a9a48"))
+    # tête
+    p.disc(48, 34, 16, 13, hex_rgb("#c4c8d0"))
+    # cristal
+    p.shade_poly([(48, 8), (40, 26), (56, 26)], hex_rgb("#7ec8ff"))
+    p.shade_poly([(48, 12), (44, 24), (52, 24)], hex_rgb("#e8f8ff"))
+    if front:
+        p.eye(40, 34, hex_rgb("#2a3038"), 0.8)
+        p.eye(56, 34, hex_rgb("#2a3038"), 0.8)
+        p.line(42, 42, 54, 42, hex_rgb("#5a6068"), 0.9)
+    else:
+        p.disc(48, 36, 10, 7, hex_rgb("#8a9098"))
+        p.shade_poly([(48, 10), (42, 28), (54, 28)], hex_rgb("#7ec8ff"))
+    return p.im
 
 
-def rocadon(back=False):
-    p = Pix()
-    p.blob(48, 64, 22, 12, (120, 122, 132))
-    p.blob(48, 48, 18, 14, (156, 158, 168))
-    p.ellipse(40, 44, 7, 5, (190, 192, 200, 255))
-    p.tri([(58, 26), (70, 46), (50, 42)], (96, 206, 210, 255))
-    p.tri([(60, 30), (66, 42), (54, 40)], (200, 240, 242, 255))
-    if not back:
-        p.eye(42, 48, (50, 54, 72))
-        p.eye(55, 48, (50, 54, 72))
-        p.ellipse(49, 55, 3, 2, (70, 66, 74, 255))
-    for x, y in ((44, 42), (45, 44), (46, 46)):
-        p.put(x, y, (70, 72, 84, 255))
-    p.ellipse(34, 76, 6, 4, (90, 92, 102, 255))
-    p.ellipse(62, 76, 6, 4, (90, 92, 102, 255))
-    return outline(p.im)
+def nebulette(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90, 14)
+    # corps qui se dissout
+    p.disc(48, 66, 18, 16, hex_rgb("#d8e4f4"))
+    p.ellipse(48, 78, 14, 8, (200, 214, 230, 120))
+    p.ellipse(40, 84, 4, 3, (220, 230, 240, 80))
+    p.ellipse(58, 82, 5, 3, (220, 230, 240, 80))
+    # queue de brume
+    p.disc(74, 60, 10, 5, (210, 220, 235, 160))
+    p.disc(48, 40, 16, 14, hex_rgb("#eef4ff"))
+    # oreilles de chat
+    p.shade_poly([(34, 34), (28, 16), (42, 30)], hex_rgb("#f4f8ff"))
+    p.shade_poly([(62, 34), (68, 16), (54, 30)], hex_rgb("#f4f8ff"))
+    p.shade_poly([(34, 32), (30, 20), (40, 30)], hex_rgb("#c8b0d8"))
+    p.shade_poly([(62, 32), (66, 20), (56, 30)], hex_rgb("#c8b0d8"))
+    if front:
+        p.eye(40, 40, hex_rgb("#5a3a78"), 1.05)
+        p.eye(56, 40, hex_rgb("#5a3a78"), 1.05)
+        p.ellipse(48, 48, 1.8, 1.2, hex_rgb("#6a5880"))
+    else:
+        p.disc(48, 40, 9, 6, hex_rgb("#d0d8ea"))
+    return p.im
 
 
-def nebulette(back=False):
-    p = Pix()
-    g = tones((190, 166, 224))
-    p.ellipse(34, 74, 8, 5, (190, 166, 224, 150))
-    p.ellipse(48, 78, 7, 4, (190, 166, 224, 110))
-    p.ellipse(62, 74, 8, 5, (190, 166, 224, 150))
-    p.blob(48, 50, 18, 20, (190, 166, 224))
-    p.tri([(34, 38), (26, 14), (44, 32)], g["base"])
-    p.tri([(62, 38), (72, 14), (52, 32)], g["base"])
-    p.tri([(32, 34), (28, 18), (40, 32)], (236, 220, 250, 255))
-    if not back:
-        p.eye(41, 48, (110, 70, 170))
-        p.eye(56, 48, (110, 70, 170))
-    p.ellipse(26, 58, 7, 3, g["shadow"])
-    return outline(p.im)
-
-
-def piquorin(back=False):
-    p = Pix()
-    sp = tones((150, 210, 72))
-    p.blob(32, 58, 12, 12, (96, 64, 176))
-    p.blob(50, 54, 14, 14, (124, 86, 206))
-    p.blob(66, 58, 11, 11, (168, 130, 220))
-    p.ellipse(52, 58, 7, 5, (220, 200, 240, 255))
-    for cx, cy in ((28, 46), (40, 40), (52, 38), (64, 44), (36, 52), (58, 50)):
-        p.tri([(cx, cy - 8), (cx - 4, cy), (cx + 4, cy)], sp["base"])
-        p.put(cx, cy - 5, sp["spec"])
-    if not back:
-        p.eye(58, 54, (48, 24, 70))
-        p.eye(68, 56, (48, 24, 70))
-    return outline(p.im)
+def piquorin(front=True):
+    p = Pix(CW, CH)
+    shadow(p, 48, 90)
+    for ang in range(0, 360, 24):
+        rad = math.radians(ang - 90)
+        x = 48 + math.cos(rad) * 22
+        y = 58 + math.sin(rad) * 18
+        p.shade_poly([(x, y), (x + math.cos(rad) * 10, y + math.sin(rad) * 10 - 2), (x + 4, y + 4)], hex_rgb("#f0c24a"))
+    p.disc(48, 62, 20, 18, hex_rgb("#f2c14a"))
+    p.disc(48, 70, 12, 10, hex_rgb("#fff0c0"))
+    p.disc(34, 82, 6, 5, hex_rgb("#d49a30"))
+    p.disc(62, 82, 6, 5, hex_rgb("#d49a30"))
+    p.disc(48, 40, 14, 12, hex_rgb("#ffd56a"))
+    if front:
+        p.eye(41, 40, hex_rgb("#3a2810"), 0.85)
+        p.eye(55, 40, hex_rgb("#3a2810"), 0.85)
+        p.ellipse(48, 48, 2.6, 1.6, hex_rgb("#a06020"))
+    else:
+        p.disc(48, 42, 8, 6, hex_rgb("#e0a830"))
+    return p.im
 
 
 CREATURES = {
@@ -390,384 +497,556 @@ CREATURES = {
 }
 
 
-def eye_spots(im):
-    px = im.load()
-    w, h = im.size
-    dark = [(x, y) for y in range(10, int(h * 0.7)) for x in range(w) if px[x, y][3] > 200 and sum(px[x, y][:3]) < 200 and px[x, y][2] < 80]
-    if len(dark) < 6:
-        return [[40, 40], [56, 40]]
-    mid = (min(p[0] for p in dark) + max(p[0] for p in dark)) / 2
-    def cen(pts):
-        return [sum(p[0] for p in pts) // len(pts), sum(p[1] for p in pts) // len(pts)] if pts else [48, 40]
-    return [cen([p for p in dark if p[0] <= mid]), cen([p for p in dark if p[0] > mid])]
+# --- personnages ---------------------------------------------------------------
+
+class Person:
+    def __init__(self):
+        self.art = Pix(64, 80)
+        self.mask = Pix(64, 80)
+
+    def skin(self, cx, cy, rx, ry):
+        self.art.disc(cx, cy, rx, ry, hex_rgb("#f0c4a0"))
+        self.mask.ellipse(cx, cy, rx, ry, (0, 255, 0, 255))
+
+    def hair(self, kind, cx, cy, rx, ry, extra=None):
+        self.art.disc(cx, cy, rx, ry, hex_rgb("#3a4a88"))
+        self.mask.ellipse(cx, cy, rx, ry, (255, 0, 0, 255))
+        if extra:
+            extra(self)
+
+    def eye(self, x, y):
+        self.art.eye(x, y, hex_rgb("#2a4a78"), 0.72)
+        self.mask.ellipse(x, y, 3.2, 3.6, (0, 0, 255, 255))
 
 
-def make_creatures():
-    dest = OUT / "creatures"
-    dest.mkdir(parents=True, exist_ok=True)
-    meta = {}
-    for name, fn in CREATURES.items():
-        front, back = normalize(fn(False)), normalize(fn(True))
-        front.save(dest / f"{name}-front.png")
-        back.save(dest / f"{name}-back.png")
-        meta[name] = {"eyes": eye_spots(front)}
-    js = ROOT / "js" / "render" / "sprite-meta.js"
-    js.write_text("/** Généré par tools/build_art.py */\nexport const SPRITE_META = " + json.dumps(meta) + ";\n", encoding="utf-8")
+def _legs(p, step, pants):
+    dx = 3 if step else -3
+    p.art.disc(26 + dx, 70, 5, 8, pants)
+    p.art.disc(38 - dx, 70, 5, 8, pants)
+    p.art.disc(24 + dx, 78, 6, 3, hex_rgb("#2a241c"))
+    p.art.disc(40 - dx, 78, 6, 3, hex_rgb("#2a241c"))
 
 
-def paint_person(kind, view):
-    colors = {
-        "hero": dict(hair=(26, 52, 120), skin=(232, 186, 148), cloth=(32, 156, 162), pants=(186, 154, 96), shoe=(36, 64, 140), extra=(50, 60, 80)),
-        "heroine": dict(hair=(124, 72, 186), skin=(236, 198, 172), cloth=(255, 248, 242), pants=(214, 140, 64), shoe=(150, 90, 40), extra=(240, 190, 60)),
-        "professor": dict(hair=(196, 200, 206), skin=(226, 186, 160), cloth=(96, 158, 112), pants=(92, 70, 110), shoe=(90, 60, 46), extra=(70, 78, 96)),
-        "rival": dict(hair=(236, 236, 242), skin=(214, 170, 142), cloth=(22, 22, 28), pants=(22, 22, 28), shoe=(70, 36, 120), extra=(120, 64, 170)),
-    }[kind]
-    p = Pix(40, 64)
-    c = {k: (tuple(v) + (255,)) for k, v in colors.items()}
-    ht, ct = tones(colors["hair"]), tones(colors["cloth"])
-    if view == "down":
-        p.ellipse(20, 16, 9, 9, c["skin"])
-        p.ellipse(20, 12, 10, 8, ht["base"])
-        p.ellipse(16, 10, 4, 3, ht["light"])
-        p.rect(12, 26, 16, 16, ct["base"])
-        p.rect(14, 28, 5, 8, ct["light"])
-        p.rect(10, 30, 4, 10, ct["shadow"])
-        p.rect(26, 30, 4, 10, ct["shadow"])
-        p.rect(14, 42, 4, 12, c["pants"])
-        p.rect(22, 42, 4, 12, tones(colors["pants"])["shadow"])
-        p.rect(13, 54, 6, 4, c["shoe"])
-        p.rect(22, 54, 6, 4, c["shoe"])
-        p.eye(16, 16, (40, 80, 150))
-        p.eye(24, 16, (40, 80, 150))
-        if kind == "hero":
-            p.ellipse(20, 16, 8, 3, c["extra"])
-            p.rect(6, 32, 6, 8, (130, 86, 48, 255))
-        if kind == "heroine":
-            p.ellipse(20, 8, 8, 3, c["extra"])
-            p.rect(28, 18, 3, 26, ht["base"])
-            p.rect(12, 26, 16, 16, (255, 250, 246, 255))
-            p.rect(12, 38, 16, 4, (230, 140, 60, 255))
-        if kind == "professor":
-            p.ellipse(20, 16, 9, 3, c["extra"])
-            p.rect(10, 26, 20, 28, ct["base"])
-            p.rect(18, 30, 4, 16, (120, 70, 90, 255))
-            p.ellipse(20, 10, 11, 5, ht["light"])
-        if kind == "rival":
-            p.rect(11, 24, 18, 30, (18, 18, 24, 255))
-            p.rect(14, 28, 12, 6, c["extra"])
-            for i in range(5):
-                p.put(14 + i, 6, (255, 255, 255, 255))
-            p.ellipse(20, 16, 8, 3, (230, 230, 236, 255))
-    elif view == "up":
-        p.ellipse(20, 14, 9, 8, ht["base"])
-        p.ellipse(16, 12, 4, 3, ht["light"])
-        p.rect(12, 24, 16, 18, ct["base"])
-        p.rect(14, 42, 4, 12, c["pants"])
-        p.rect(22, 42, 4, 12, tones(colors["pants"])["shadow"])
-        p.rect(13, 54, 6, 4, c["shoe"])
-        p.rect(22, 54, 6, 4, c["shoe"])
-        if kind == "hero":
-            p.rect(8, 30, 6, 8, (130, 86, 48, 255))
-        if kind == "heroine":
-            p.rect(28, 16, 3, 28, ht["shadow"])
-            p.ellipse(20, 8, 8, 3, c["extra"])
-        if kind == "professor":
-            p.rect(10, 24, 20, 28, ct["base"])
-        if kind == "rival":
-            p.rect(11, 22, 18, 32, (16, 16, 22, 255))
-            p.rect(15, 28, 10, 5, c["extra"])
+def _body_front(p, step, cloth, hair_fn, face, extras):
+    p.art.ellipse(32, 78, 14, 3.5, (20, 24, 28, 80))
+    _legs(p, step, hex_rgb("#2c3a55"))
+    p.art.disc(32, 52, 14, 16, cloth)
+    # bras
+    p.art.disc(16, 54, 5, 8, cloth)
+    p.art.disc(48, 54, 5, 8, cloth)
+    p.skin(32, 30, 12, 11)
+    hair_fn(p)
+    if face:
+        p.eye(26, 30)
+        p.eye(38, 30)
+        p.art.ellipse(32, 36, 1.3, 1.0, hex_rgb("#c48a78"))
+    extras(p)
+
+
+def hero(step, facing):
+    p = Person()
+    cloth = hex_rgb("#1f9a8c")
+    if facing == "down":
+        def hair(pp):
+            pp.art.disc(32, 22, 13, 8, hex_rgb("#24366e"))
+            pp.mask.ellipse(32, 22, 13, 8, (255, 0, 0, 255))
+            # mèches
+            pp.art.shade_poly([(20, 24), (16, 36), (28, 28)], hex_rgb("#24366e"))
+            pp.art.shade_poly([(44, 24), (50, 36), (36, 28)], hex_rgb("#24366e"))
+            pp.mask.ellipse(20, 30, 5, 6, (255, 0, 0, 255))
+            pp.mask.ellipse(44, 30, 5, 6, (255, 0, 0, 255))
+
+        def extras(pp):
+            # lunettes sur le front
+            pp.art.ring(26, 20, 5, hex_rgb("#e6c36a"), 1.3)
+            pp.art.ring(38, 20, 5, hex_rgb("#e6c36a"), 1.3)
+            pp.art.line(31, 20, 33, 20, hex_rgb("#e6c36a"), 0.8)
+            pp.art.ellipse(26, 20, 3.2, 3.2, (120, 190, 210, 180))
+            pp.art.ellipse(38, 20, 3.2, 3.2, (120, 190, 210, 180))
+            # sacoche
+            pp.art.disc(48, 60, 7, 8, hex_rgb("#8a5a32"))
+            pp.art.line(44, 52, 50, 54, hex_rgb("#5a3a22"), 1.0)
+            # poche du sweat
+            pp.art.disc(32, 58, 6, 3, hex_rgb("#14786c"))
+
+        _body_front(p, step, cloth, hair, True, extras)
+    elif facing == "up":
+        p.art.ellipse(32, 78, 14, 3.5, (20, 24, 28, 80))
+        _legs(p, step, hex_rgb("#2c3a55"))
+        p.art.disc(32, 52, 14, 16, cloth)
+        p.art.disc(16, 54, 5, 8, cloth)
+        p.art.disc(48, 54, 5, 8, cloth)
+        p.art.disc(32, 28, 13, 12, hex_rgb("#24366e"))
+        p.mask.ellipse(32, 28, 13, 12, (255, 0, 0, 255))
+        p.art.disc(50, 58, 6, 7, hex_rgb("#8a5a32"))
     else:
-        p.ellipse(24, 16, 7, 8, c["skin"])
-        p.ellipse(18, 13, 9, 8, ht["base"])
-        p.ellipse(16, 11, 4, 3, ht["light"])
-        p.rect(16, 26, 12, 14, ct["base"])
-        p.rect(14, 32, 4, 8, ct["shadow"])
-        p.rect(20, 40, 4, 14, c["pants"])
-        p.rect(18, 54, 7, 4, c["shoe"])
-        p.ellipse(28, 16, 2, 2, (255, 255, 255, 255))
-        p.put(29, 16, (30, 50, 90, 255))
-        if kind == "hero":
-            p.ellipse(26, 16, 6, 2, c["extra"])
-            p.rect(10, 32, 6, 8, (130, 86, 48, 255))
-        if kind == "heroine":
-            p.ellipse(18, 8, 7, 3, c["extra"])
-            p.rect(12, 18, 3, 24, ht["base"])
-        if kind == "professor":
-            p.ellipse(27, 16, 5, 2, c["extra"])
-            p.rect(14, 26, 16, 24, ct["base"])
-        if kind == "rival":
-            p.rect(16, 24, 14, 28, (16, 16, 22, 255))
-            p.rect(18, 28, 8, 5, c["extra"])
-            for i in range(4):
-                p.put(14 + i, 8, (255, 255, 255, 255))
-    im = outline(p.im)
-    bb = im.getbbox()
-    im = im.crop(bb)
-    ratio = PERSON_H / im.size[1]
-    nw = max(1, int(round(im.size[0] * ratio)))
-    return im.resize((nw, PERSON_H), Image.Resampling.NEAREST)
+        # profil gauche
+        p.art.ellipse(30, 78, 12, 3.2, (20, 24, 28, 80))
+        dx = 3 if step else -2
+        p.art.disc(26 + dx, 70, 5, 8, hex_rgb("#2c3a55"))
+        p.art.disc(34 - dx, 68, 5, 7, hex_rgb("#2c3a55"))
+        p.art.disc(28, 52, 12, 15, cloth)
+        p.art.disc(18, 56, 4, 7, cloth)
+        p.skin(30, 30, 10, 11)
+        p.art.disc(28, 22, 11, 8, hex_rgb("#24366e"))
+        p.mask.ellipse(28, 22, 11, 8, (255, 0, 0, 255))
+        p.art.shade_poly([(20, 26), (14, 40), (26, 32)], hex_rgb("#24366e"))
+        p.mask.ellipse(18, 32, 5, 6, (255, 0, 0, 255))
+        p.eye(24, 30)
+        p.art.ring(22, 20, 4.5, hex_rgb("#e6c36a"), 1.2)
+        p.art.disc(40, 60, 6, 7, hex_rgb("#8a5a32"))
+    return p
 
 
-def walk_frame(im):
-    im = im.copy()
-    px = im.load()
-    w, h = im.size
-    top = int(h * 0.72)
-    snap = {(x, y): px[x, y] for y in range(top, h) for x in range(w)}
-    for y in range(top, h):
-        for x in range(w):
-            px[x, y] = (0, 0, 0, 0)
-    for (x, y), col in snap.items():
-        nx = x + (1 if x < w / 2 else -1)
-        if 0 <= nx < w and col[3]:
-            px[nx, y] = col
+def heroine(step, facing):
+    p = Person()
+    cloth = hex_rgb("#f7f4ef")
+    orange = hex_rgb("#f08a3c")
+    if facing == "down":
+        def hair(pp):
+            pp.art.disc(34, 24, 12, 8, hex_rgb("#7a4ea8"))
+            pp.mask.ellipse(34, 24, 12, 8, (255, 0, 0, 255))
+            # tresse
+            for i, yy in enumerate(range(32, 58, 5)):
+                pp.art.disc(46, yy, 3.2, 3.2, hex_rgb("#6a3e98"))
+                pp.mask.ellipse(46, yy, 3.2, 3.2, (255, 0, 0, 255))
+            pp.art.disc(46, 58, 2.2, 2.2, hex_rgb("#f0c84a"))
+
+        def extras(pp):
+            pp.art.disc(32, 16, 11, 5, hex_rgb("#f0c84a"))  # béret
+            pp.art.disc(40, 14, 2, 2, hex_rgb("#e07a28"))
+            # manches orange
+            pp.art.disc(16, 54, 5.2, 8, orange)
+            pp.art.disc(48, 54, 5.2, 8, orange)
+            pp.art.line(24, 48, 40, 48, hex_rgb("#e07a28"), 1.0)
+
+        _body_front(p, step, cloth, hair, True, extras)
+    elif facing == "up":
+        p.art.ellipse(32, 78, 14, 3.5, (20, 24, 28, 80))
+        _legs(p, step, hex_rgb("#2c3a55"))
+        p.art.disc(32, 52, 14, 16, cloth)
+        p.art.disc(16, 54, 5, 8, orange)
+        p.art.disc(48, 54, 5, 8, orange)
+        p.art.disc(32, 26, 13, 12, hex_rgb("#7a4ea8"))
+        p.mask.ellipse(32, 26, 13, 12, (255, 0, 0, 255))
+        for yy in range(34, 60, 5):
+            p.art.disc(46, yy, 3, 3, hex_rgb("#6a3e98"))
+            p.mask.ellipse(46, yy, 3, 3, (255, 0, 0, 255))
+        p.art.disc(32, 14, 11, 5, hex_rgb("#f0c84a"))
+    else:
+        p.art.ellipse(30, 78, 12, 3.2, (20, 24, 28, 80))
+        dx = 3 if step else -2
+        p.art.disc(26 + dx, 70, 5, 8, hex_rgb("#2c3a55"))
+        p.art.disc(34 - dx, 68, 5, 7, hex_rgb("#2c3a55"))
+        p.art.disc(28, 52, 12, 15, cloth)
+        p.art.disc(16, 56, 4.5, 7, orange)
+        p.skin(30, 30, 10, 11)
+        p.art.disc(28, 22, 11, 8, hex_rgb("#7a4ea8"))
+        p.mask.ellipse(28, 22, 11, 8, (255, 0, 0, 255))
+        for yy in range(32, 56, 5):
+            p.art.disc(40, yy, 2.8, 2.8, hex_rgb("#6a3e98"))
+            p.mask.ellipse(40, yy, 2.8, 2.8, (255, 0, 0, 255))
+        p.art.disc(28, 16, 9, 4, hex_rgb("#f0c84a"))
+        p.eye(24, 30)
+    return p
+
+
+def professor(step, facing):
+    p = Person()
+    cloth = hex_rgb("#2f8a4a")
+    if facing == "down":
+        def hair(pp):
+            pp.art.disc(32, 24, 14, 9, hex_rgb("#d5d8e0"))
+            pp.mask.ellipse(32, 24, 14, 9, (255, 0, 0, 255))
+            pp.art.disc(20, 32, 4, 7, hex_rgb("#c8ccd4"))
+            pp.art.disc(44, 32, 4, 7, hex_rgb("#c8ccd4"))
+            pp.mask.ellipse(20, 32, 4, 7, (255, 0, 0, 255))
+            pp.mask.ellipse(44, 32, 4, 7, (255, 0, 0, 255))
+
+        def extras(pp):
+            pp.art.ring(26, 30, 6.2, hex_rgb("#3a4048"), 1.15)
+            pp.art.ring(38, 30, 6.2, hex_rgb("#3a4048"), 1.15)
+            pp.art.line(32, 30, 34, 30, hex_rgb("#3a4048"), 0.7)
+            # col de blouse
+            pp.art.shade_poly([(24, 44), (32, 52), (40, 44)], hex_rgb("#f4f7f2"))
+
+        _body_front(p, step, cloth, hair, True, extras)
+    elif facing == "up":
+        p.art.ellipse(32, 78, 14, 3.5, (20, 24, 28, 80))
+        _legs(p, step, hex_rgb("#2c3a55"))
+        p.art.disc(32, 52, 14, 16, cloth)
+        p.art.disc(16, 54, 5, 8, cloth)
+        p.art.disc(48, 54, 5, 8, cloth)
+        p.art.disc(32, 26, 14, 12, hex_rgb("#d5d8e0"))
+        p.mask.ellipse(32, 26, 14, 12, (255, 0, 0, 255))
+    else:
+        p.art.ellipse(30, 78, 12, 3.2, (20, 24, 28, 80))
+        dx = 3 if step else -2
+        p.art.disc(26 + dx, 70, 5, 8, hex_rgb("#2c3a55"))
+        p.art.disc(34 - dx, 68, 5, 7, hex_rgb("#2c3a55"))
+        p.art.disc(28, 52, 12, 15, cloth)
+        p.skin(30, 30, 10, 11)
+        p.art.disc(28, 22, 12, 9, hex_rgb("#d5d8e0"))
+        p.mask.ellipse(28, 22, 12, 9, (255, 0, 0, 255))
+        p.eye(24, 30)
+        p.art.ring(22, 30, 5.5, hex_rgb("#3a4048"), 1.1)
+    return p
+
+
+def rival(step, facing):
+    p = Person()
+    cloth = hex_rgb("#2a2e38")
+    if facing == "down":
+        def hair(pp):
+            pp.art.disc(32, 20, 13, 7, hex_rgb("#f4f6fb"))
+            pp.mask.ellipse(32, 20, 13, 7, (255, 0, 0, 255))
+            for x in (18, 26, 32, 40, 48):
+                pp.art.shade_poly([(x, 18), (x - 3, 6), (x + 3, 8)], hex_rgb("#f7f8fc"))
+                pp.mask.ellipse(x, 12, 3, 6, (255, 0, 0, 255))
+
+        def extras(pp):
+            pp.art.disc(32, 46, 12, 4, hex_rgb("#7a3ec0"))
+            pp.art.shade_poly([(22, 48), (18, 64), (28, 52)], hex_rgb("#7a3ec0"))
+            pp.art.line(24, 50, 40, 50, hex_rgb("#c8a0e8"), 0.7)
+
+        _body_front(p, step, cloth, hair, True, extras)
+    elif facing == "up":
+        p.art.ellipse(32, 78, 14, 3.5, (20, 24, 28, 80))
+        _legs(p, step, hex_rgb("#1c2030"))
+        p.art.disc(32, 52, 14, 16, cloth)
+        p.art.disc(16, 54, 5, 8, cloth)
+        p.art.disc(48, 54, 5, 8, cloth)
+        p.art.disc(32, 46, 8, 3, hex_rgb("#7a3ec0"))
+        p.art.disc(32, 22, 13, 10, hex_rgb("#f4f6fb"))
+        p.mask.ellipse(32, 22, 13, 10, (255, 0, 0, 255))
+        for x in (20, 32, 44):
+            p.art.shade_poly([(x, 16), (x - 2, 4), (x + 3, 8)], hex_rgb("#f7f8fc"))
+            p.mask.ellipse(x, 10, 3, 5, (255, 0, 0, 255))
+    else:
+        p.art.ellipse(30, 78, 12, 3.2, (20, 24, 28, 80))
+        dx = 3 if step else -2
+        p.art.disc(26 + dx, 70, 5, 8, hex_rgb("#1c2030"))
+        p.art.disc(34 - dx, 68, 5, 7, hex_rgb("#1c2030"))
+        p.art.disc(28, 52, 12, 15, cloth)
+        p.skin(30, 30, 10, 11)
+        p.art.disc(28, 20, 11, 8, hex_rgb("#f4f6fb"))
+        p.mask.ellipse(28, 20, 11, 8, (255, 0, 0, 255))
+        for x in (20, 28, 36):
+            p.art.shade_poly([(x, 16), (x - 2, 4), (x + 2, 8)], hex_rgb("#f7f8fc"))
+            p.mask.ellipse(x, 10, 2.5, 5, (255, 0, 0, 255))
+        p.art.disc(24, 46, 8, 3.5, hex_rgb("#7a3ec0"))
+        p.eye(24, 30)
+    return p
+
+
+CASTS = {"hero": hero, "heroine": heroine, "professor": professor, "rival": rival}
+
+
+def flip(im):
+    return im.transpose(Image.FLIP_LEFT_RIGHT)
+
+
+# --- tuiles --------------------------------------------------------------------
+
+def tile_grass(var=0):
+    t = Pix(32, 32)
+    base = hex_rgb("#4ea043" if var else "#58ae48")
+    dark = hex_rgb("#3d8a36")
+    light = hex_rgb("#7cc86a")
+    t.rect(0, 0, 32, 32, base)
+    for i in range(8):
+        x = (i * 7 + var * 3) % 28
+        y = (i * 5 + 4) % 26
+        t.line(x, y + 6, x + 1, y, light, 0.6)
+        t.line(x + 3, y + 7, x + 2, y + 1, dark, 0.5)
+    t.rect(0, 30, 32, 2, dark)
+    return t.im
+
+
+def tile_flowers():
+    t = Pix(32, 32)
+    t.im.paste(tile_grass(1), (0, 0))
+    # bord de bois (petite barrière)
+    t.rect(0, 26, 32, 3, hex_rgb("#a87840"))
+    t.rect(0, 26, 32, 1, hex_rgb("#e0b070"))
+    for x, col in ((6, "#f06078"), (14, "#ffe06a"), (22, "#f0f4ff"), (27, "#ff90b0")):
+        t.ellipse(x, 16, 3, 3, hex_rgb(col))
+        t.ellipse(x - 1, 15, 1, 1, (255, 255, 255, 255))
+        t.line(x, 19, x, 25, hex_rgb("#2f7a32"), 0.6)
+    return t.im
+
+
+def tile_path():
+    t = Pix(32, 32)
+    t.rect(0, 0, 32, 32, hex_rgb("#d8b072"))
+    stones = [(4, 4), (16, 6), (26, 8), (8, 16), (20, 18), (6, 26), (22, 24)]
+    for x, y in stones:
+        t.ellipse(x, y, 5, 4, hex_rgb("#e8c890"))
+        t.ellipse(x - 1, y - 1, 2, 1.2, hex_rgb("#f4e0b8"))
+        t.ring(x, y, 4.2, hex_rgb("#a88448"), 0.7)
+    t.rect(0, 0, 2, 32, hex_rgb("#b88a48"))
+    t.rect(30, 0, 2, 32, hex_rgb("#8a6430"))
+    return t.im
+
+
+def tile_tall():
+    t = Pix(32, 32)
+    t.rect(0, 0, 32, 32, hex_rgb("#2f6a30"))
+    t.rect(0, 22, 32, 10, hex_rgb("#245828"))
+    for i in range(10):
+        x = 2 + i * 3
+        h = 14 + (i % 3) * 4
+        t.line(x, 30, x + (i % 2), 30 - h, hex_rgb("#8ed45a"), 0.9)
+        t.line(x + 1, 30, x + 1, 18, hex_rgb("#3e8a38"), 0.6)
+    return t.im
+
+
+def tile_water(frame=0):
+    t = Pix(32, 32)
+    t.rect(0, 0, 32, 32, hex_rgb("#3aa0d0"))
+    t.rect(0, 0, 32, 8, hex_rgb("#68c4e4"))
+    shift = 4 if frame else 0
+    for y in (10, 18, 26):
+        for x in range(-8, 32, 10):
+            t.ellipse(x + shift, y, 4, 1.2, hex_rgb("#e8f8ff"))
+    t.ellipse(8 + shift, 6, 3, 1.4, (255, 255, 255, 180))
+    return t.im
+
+
+def tile_tree():
+    t = Pix(32, 48)
+    t.rect(14, 30, 5, 16, hex_rgb("#6a4428"))
+    t.rect(15, 32, 2, 12, hex_rgb("#c09058"))
+    t.disc(16, 20, 13, 12, hex_rgb("#217a32"))
+    t.disc(11, 16, 7, 6, hex_rgb("#3ea84a"))
+    t.disc(20, 14, 5, 4, hex_rgb("#8ed85e"))
+    t.ellipse(9, 12, 2, 1.3, (255, 255, 255, 210))
+    t.ellipse(22, 22, 3, 2, hex_rgb("#145c22"))
+    return t.im
+
+
+def tile_roof(color):
+    t = Pix(32, 32)
+    c = hex_rgb(color)
+    dark = ramp(c)[0]
+    light = ramp(c)[3]
+    t.rect(0, 0, 32, 32, c)
+    for y in range(4, 32, 6):
+        t.rect(0, y, 32, 2, dark)
+        t.rect(0, y, 32, 1, light)
+    t.rect(0, 0, 32, 3, light)
+    t.rect(28, 0, 4, 32, dark)
+    return t.im
+
+
+def tile_wall():
+    t = Pix(32, 32)
+    t.rect(0, 0, 32, 32, hex_rgb("#f0e0c4"))
+    t.rect(0, 0, 32, 3, hex_rgb("#d8c4a4"))
+    t.rect(0, 29, 32, 3, hex_rgb("#c8b090"))
+    # fenêtre
+    t.rect(8, 8, 16, 14, hex_rgb("#8fd0e8"))
+    t.rect(8, 8, 16, 2, hex_rgb("#f4fcff"))
+    t.line(16, 8, 16, 22, hex_rgb("#f0e0c4"), 1.0)
+    t.line(8, 15, 24, 15, hex_rgb("#f0e0c4"), 1.0)
+    t.rect(7, 7, 18, 1, hex_rgb("#6a5038"))
+    t.rect(7, 22, 18, 1, hex_rgb("#6a5038"))
+    return t.im
+
+
+def tile_door(blue=False):
+    t = Pix(32, 32)
+    t.rect(0, 0, 32, 32, hex_rgb("#e6d2b0"))
+    col = hex_rgb("#3a6ea8" if blue else "#8a4e2c")
+    t.rect(7, 4, 18, 26, col)
+    light = ramp(col)[3]
+    t.rect(9, 6, 6, 10, light)
+    t.rect(17, 6, 6, 10, light)
+    t.rect(9, 18, 14, 8, ramp(col)[1])
+    t.ellipse(20, 18, 1.4, 1.4, hex_rgb("#f0d080"))
+    t.rect(6, 28, 20, 3, hex_rgb("#6a5038"))
+    return t.im
+
+
+def tile_floor(alt=False):
+    t = Pix(32, 32)
+    t.rect(0, 0, 32, 32, hex_rgb("#e7d3a4" if not alt else "#d8c090"))
+    for y in range(0, 32, 8):
+        t.rect(0, y, 32, 1, hex_rgb("#b89868"))
+    t.line(16, 0, 16, 8, hex_rgb("#b89868"), 0.6)
+    t.line(8, 8, 8, 16, hex_rgb("#b89868"), 0.6)
+    return t.im
+
+
+def tile_counter():
+    t = Pix(32, 32)
+    t.rect(0, 0, 32, 32, hex_rgb("#c49a62"))
+    t.rect(0, 0, 32, 8, hex_rgb("#f0d8a8"))
+    t.rect(0, 8, 32, 2, hex_rgb("#8a6240"))
+    return t.im
+
+
+def tile_sign():
+    t = Pix(32, 32)
+    t.im.paste(tile_grass(0), (0, 0))
+    t.rect(14, 14, 4, 16, hex_rgb("#6a4428"))
+    t.rect(4, 6, 24, 12, hex_rgb("#f4e2b8"))
+    t.rect(4, 6, 24, 2, hex_rgb("#fff6e0"))
+    t.rect(6, 6, 1, 12, OUTLINE)
+    t.rect(27, 6, 1, 12, OUTLINE)
+    return t.im
+
+
+def tile_pc():
+    t = Pix(32, 32)
+    t.im.paste(tile_floor(0), (0, 0))
+    t.rect(6, 8, 20, 16, hex_rgb("#d8dde6"))
+    t.rect(8, 10, 16, 8, hex_rgb("#67d0ff"))
+    t.ellipse(16, 12, 2, 1, (255, 255, 255, 220))
+    t.rect(12, 24, 8, 4, hex_rgb("#8a9098"))
+    return t.im
+
+
+def tile_bed():
+    t = Pix(32, 32)
+    t.im.paste(tile_floor(1), (0, 0))
+    t.rect(4, 8, 24, 18, hex_rgb("#f4f7fb"))
+    t.rect(4, 8, 24, 6, hex_rgb("#8fd0c8"))
+    t.rect(4, 20, 24, 4, hex_rgb("#6aa8b0"))
+    return t.im
+
+
+def tile_fountain():
+    t = Pix(32, 32)
+    t.im.paste(tile_grass(0), (0, 0))
+    t.ellipse(16, 20, 12, 7, hex_rgb("#d8d0c4"))
+    t.ellipse(16, 18, 8, 4, hex_rgb("#6ec8e4"))
+    t.ellipse(16, 10, 3, 6, hex_rgb("#c8ccd0"))
+    t.ellipse(16, 8, 1.4, 2, hex_rgb("#e8f8ff"))
+    return t.im
+
+
+def build_tiles():
+    sheet = Image.new("RGBA", (32 * 20, 80), (0, 0, 0, 0))
+    tiles = [
+        tile_grass(0), tile_grass(1), tile_flowers(), tile_path(), tile_tall(),
+        tile_water(0), None, tile_roof("#d64545"), tile_roof("#3a6ea8"), tile_wall(),
+        tile_door(False), tile_door(True), tile_floor(False), tile_floor(True),
+        tile_counter(), tile_sign(), tile_pc(), tile_bed(), tile_fountain(), tile_water(1),
+    ]
+    for i, im in enumerate(tiles):
+        if im is None:
+            continue
+        sheet.paste(im, (i * 32, 0), im)
+    tree = tile_tree()
+    sheet.paste(tree, (6 * 32, 32), tree)
+    save(sheet, OUT / "tiles" / "tileset.png")
+
+
+# --- fonds de combat -----------------------------------------------------------
+
+def battle_bg(place, band):
+    w, h = 640, 360
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    dr = ImageDraw.Draw(im)
+    skies = {
+        "day": ((120, 196, 240), (198, 228, 255)),
+        "evening": ((255, 122, 64), (255, 196, 120)),
+        "night": ((12, 18, 48), (28, 36, 78)),
+    }
+    top, bot = skies[band]
+    for y in range(int(h * 0.62)):
+        t = y / (h * 0.62)
+        col = tuple(int(top[i] * (1 - t) + bot[i] * t) for i in range(3))
+        dr.line([(0, y), (w, y)], fill=col)
+    # collines
+    hill = (70, 130, 70) if band == "day" else ((120, 70, 40) if band == "evening" else (24, 40, 48))
+    hill2 = tuple(min(255, c + 30) for c in hill)
+    dr.polygon([(0, 210), (80, 150), (180, 190), (300, 140), (440, 188), (560, 150), (640, 200), (640, 360), (0, 360)], fill=hill)
+    dr.polygon([(0, 250), (120, 200), (260, 240), (400, 190), (520, 230), (640, 210), (640, 360), (0, 360)], fill=hill2)
+    ground = {
+        "grass": (78, 146, 58),
+        "town": (146, 132, 96),
+        "water": (46, 118, 158),
+        "cave": (62, 56, 68),
+        "indoor": (196, 170, 130),
+    }[place]
+    dr.rectangle([0, 200, w, h], fill=ground)
+    if place == "grass":
+        dr.rectangle([0, 200, w, 214], fill=(118, 176, 78))
+        for x in range(0, w, 18):
+            dr.polygon([(x, 230), (x + 5, 214), (x + 10, 230)], fill=(48, 120, 42))
+            dr.polygon([(x + 8, 246), (x + 12, 228), (x + 18, 246)], fill=(96, 168, 64))
+        dr.ellipse([40, 250, 280, 330], fill=(96, 70, 40))
+        dr.ellipse([360, 210, 600, 280], fill=(70, 120, 48))
+    # arbres en volume, pas des cônes
+    if place in ("grass", "town"):
+        canopy = (36, 120, 48) if band != "night" else (18, 48, 30)
+        light = (110, 190, 80) if band != "night" else (40, 80, 48)
+        for x in (30, 100, 500, 580):
+            dr.rectangle([x + 16, 188, x + 24, 236], fill=(90, 60, 36))
+            dr.ellipse([x, 150, x + 48, 206], fill=canopy)
+            dr.ellipse([x + 6, 146, x + 28, 176], fill=light)
+    if place == "town":
+        dr.rectangle([70, 150, 150, 230], fill=(220, 190, 160))
+        dr.polygon([(60, 150), (110, 110), (160, 150)], fill=(180, 60, 50))
+        dr.rectangle([90, 180, 114, 220], fill=(70, 120, 160))
+        dr.rectangle([430, 140, 540, 230], fill=(210, 180, 150))
+        dr.polygon([(420, 140), (485, 96), (550, 140)], fill=(50, 90, 150))
+    if place == "water":
+        dr.rectangle([0, 250, w, h], fill=(40, 130, 170))
+        for y in (270, 300, 330):
+            dr.arc([20, y, 300, y + 20], 200, 340, fill=(230, 248, 255), width=2)
+            dr.arc([300, y + 8, 620, y + 24], 200, 340, fill=(230, 248, 255), width=2)
+    if place == "cave":
+        dr.rectangle([0, 0, w, h], fill=(28, 26, 36))
+        dr.polygon([(0, 0), (80, 180), (0, 360)], fill=(48, 44, 58))
+        dr.polygon([(w, 0), (w - 100, 160), (w, 360)], fill=(40, 38, 52))
+        dr.ellipse([250, 40, 390, 120], fill=(80, 70, 60))
+    if place == "indoor":
+        dr.rectangle([0, 0, w, h], fill=(214, 186, 146))
+        dr.rectangle([0, 0, w, 40], fill=(120, 72, 48))
+        for x in range(40, w, 90):
+            dr.rectangle([x, 70, x + 36, 120], fill=(150, 200, 210))
+            dr.rectangle([x + 16, 70, x + 20, 120], fill=(214, 186, 146))
+        dr.rectangle([0, 230, w, h], fill=(186, 150, 104))
+    if band == "night" and place != "indoor":
+        dr.ellipse([500, 30, 548, 78], fill=(240, 236, 200))
+        dr.ellipse([512, 26, 556, 70], fill=(12, 18, 48))
+        for fx, fy in ((80, 80), (140, 120), (400, 90), (220, 60), (340, 140)):
+            dr.ellipse([fx, fy, fx + 4, fy + 4], fill=(220, 255, 120))
+    if band == "evening":
+        dr.ellipse([40, 50, 110, 120], fill=(255, 220, 120))
+    # nuages le jour
+    if band == "day" and place not in ("cave", "indoor"):
+        for x in (80, 300, 480):
+            dr.ellipse([x, 40, x + 70, 70], fill=(255, 255, 255))
+            dr.ellipse([x + 24, 30, x + 90, 68], fill=(255, 255, 255))
     return im
 
 
-def mask_of(im):
-    im = im.convert("RGBA")
-    m = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    sp, mp = im.load(), m.load()
-    w, h = im.size
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = sp[x, y]
-            if a < 128:
-                continue
-            if r < 60 and g < 40 and b < 40:
-                continue
-            hair = skin = eye = cloth = 0
-            if y < h * 0.42 and (b > r + 10 or (r > 180 and g > 180 and b > 180) or (b > 90 and r > 70 and r < 160 and y < h * 0.36)):
-                hair = 255
-            elif r > 170 and g > 120 and b > 90 and r + 15 >= g and y < h * 0.5:
-                skin = 255
-            elif y < h * 0.48 and b > 70 and r < 90 and g < 140:
-                eye = 255
-            elif y > h * 0.32:
-                cloth = 255
-            mp[x, y] = (hair, skin, eye, cloth)
-    return m
-
-
-def make_people():
-    dest = OUT / "people"
-    dest.mkdir(parents=True, exist_ok=True)
-    for kind in ("hero", "heroine", "professor", "rival"):
-        views = {
-            "down": paint_person(kind, "down"),
-            "up": paint_person(kind, "up"),
-            "left": paint_person(kind, "side"),
-        }
-        views["right"] = views["left"].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        for dire, im in views.items():
-            im.save(dest / f"{kind}-{dire}-0.png")
-            walk_frame(im).save(dest / f"{kind}-{dire}-1.png")
-            mask_of(im).save(dest / f"{kind}-{dire}-mask.png")
-
-
-def make_tiles():
-    dest = OUT / "tiles"
-    dest.mkdir(parents=True, exist_ok=True)
-    names = []
-
-    def T(fn):
-        p = Pix(16, 16)
-        fn(p)
-        names.append(p.im)
-
-    def grass(p, alt=0):
-        p.rect(0, 0, 16, 16, (96, 170, 66, 255) if alt == 0 else (78, 154, 54, 255))
-        p.put(2, 3, (140, 200, 90, 255))
-        p.put(3, 3, (140, 200, 90, 255))
-        p.put(11, 9, (50, 110, 40, 255))
-        p.put(7, 12, (120, 180, 70, 255))
-
-    T(lambda p: grass(p, 0))
-    T(lambda p: grass(p, 1))
-    def flowers(p):
-        grass(p, 0)
-        for x, y, c in ((2, 4, (240, 110, 150)), (7, 8, (255, 220, 80)), (12, 3, (255, 255, 255)), (5, 12, (170, 130, 230))):
-            p.put(x, y, c + (255,))
-            p.put(x, y + 1, (40, 120, 48, 255))
-    T(flowers)
-    def path(p):
-        p.rect(0, 0, 16, 16, (198, 176, 138, 255))
-        p.rect(1, 2, 6, 4, (168, 146, 110, 255))
-        p.rect(8, 9, 6, 4, (154, 132, 98, 255))
-        p.put(2, 3, (226, 210, 180, 255))
-        p.put(10, 10, (226, 210, 180, 255))
-    T(path)
-    def tall(p):
-        p.rect(0, 0, 16, 16, (48, 118, 46, 255))
-        for i in range(5):
-            p.rect(1 + i * 3, 1, 1, 14, (24, 86, 34, 255))
-            p.put(1 + i * 3, 1, (160, 210, 80, 255))
-    T(tall)
-    def water(p):
-        p.rect(0, 0, 16, 16, (46, 128, 198, 255))
-        p.rect(1, 5, 8, 1, (186, 224, 246, 255))
-        p.rect(6, 11, 8, 1, (20, 86, 156, 255))
-    T(water)
-    def tree(p):
-        p.rect(7, 10, 3, 6, (112, 74, 42, 255))
-        p.ellipse(8, 7, 7, 6, (34, 112, 48, 255))
-        p.ellipse(6, 6, 3, 2, (78, 156, 70, 255))
-    T(tree)
-    def roof(color):
-        def draw(p, color=color):
-            t = tones(color)
-            p.rect(0, 3, 16, 13, t["base"])
-            for x in range(0, 16, 4):
-                p.rect(x, 3, 1, 13, t["shadow"])
-            p.rect(0, 2, 16, 2, t["light"])
-        return draw
-    T(roof((196, 64, 52)))
-    T(roof((52, 96, 186)))
-    def wall(p):
-        p.rect(0, 0, 16, 16, (214, 198, 168, 255))
-        p.rect(2, 3, 5, 4, (120, 176, 210, 255))
-        p.rect(9, 3, 5, 4, (120, 176, 210, 255))
-        p.rect(0, 14, 16, 2, (150, 120, 86, 255))
-        p.put(3, 4, (230, 246, 255, 255))
-    T(wall)
-    def door(color):
-        def draw(p, color=color):
-            p.rect(0, 0, 16, 16, (190, 172, 136, 255))
-            p.rect(3, 2, 10, 14, color + (255,))
-            p.rect(4, 3, 8, 5, darken(color, 0.7))
-            p.put(11, 9, (230, 200, 90, 255))
-        return draw
-    T(door((122, 74, 42)))
-    T(door((48, 82, 156)))
-    def floor(a):
-        def draw(p, a=a):
-            p.rect(0, 0, 16, 16, (214, 190, 146, 255) if a == 0 else (196, 172, 128, 255))
-            p.rect(0, 0, 16, 1, (150, 120, 86, 255))
-        return draw
-    T(floor(0))
-    T(floor(1))
-    def counter(p):
-        p.rect(0, 0, 16, 16, (156, 112, 70, 255))
-        p.rect(0, 0, 16, 4, (110, 74, 44, 255))
-    T(counter)
-    def sign(p):
-        grass(p)
-        p.rect(7, 8, 2, 8, (110, 72, 40, 255))
-        p.rect(2, 3, 12, 6, (240, 228, 196, 255))
-        p.rect(2, 3, 12, 1, (70, 50, 32, 255))
-    T(sign)
-    def pc(p):
-        floor(0)(p)
-        p.rect(2, 4, 12, 8, (36, 48, 74, 255))
-        p.rect(3, 5, 10, 4, (120, 210, 230, 255))
-    T(pc)
-    def bed(p):
-        floor(0)(p)
-        p.rect(1, 5, 14, 9, (230, 170, 190, 255))
-        p.rect(2, 6, 6, 4, (255, 255, 255, 255))
-    T(bed)
-    def fountain(p):
-        grass(p, 1)
-        p.ellipse(8, 11, 7, 4, (160, 162, 170, 255))
-        p.ellipse(8, 10, 5, 3, (90, 170, 214, 255))
-        p.rect(7, 4, 2, 6, (190, 192, 198, 255))
-        p.put(8, 3, (210, 236, 250, 255))
-    T(fountain)
-    sheet = Image.new("RGBA", (16 * len(names), 16), (0, 0, 0, 0))
-    for i, im in enumerate(names):
-        sheet.paste(im, (i * 16, 0))
-    dest = OUT / "tiles"
-    dest.mkdir(parents=True, exist_ok=True)
-    sheet.save(dest / "tileset.png")
-
-
-def sky(y, h, top, mid, bot):
-    t = y / max(1, h - 1)
-    a, b = (top, mid) if t < 0.45 else (mid, bot)
-    k = t / 0.45 if t < 0.45 else (t - 0.45) / 0.55
-    return tuple(int(a[i] + (b[i] - a[i]) * k) for i in range(3)) + (255,)
-
-
-def make_backgrounds():
-    dest = OUT / "battle"
-    dest.mkdir(parents=True, exist_ok=True)
-    W, H = 320, 150
-    skies = {
-        "day": ((128, 198, 236), (190, 224, 168), (126, 178, 82)),
-        "evening": ((64, 64, 130), (240, 120, 56), (96, 52, 40)),
-        "night": ((14, 22, 54), (26, 38, 82), (16, 32, 44)),
-    }
+def main():
+    for name, fn in CREATURES.items():
+        save(fn(True), OUT / "creatures" / f"{name}-front.png")
+        save(fn(False), OUT / "creatures" / f"{name}-back.png")
+    for cast, fn in CASTS.items():
+        for facing in ("down", "up", "left"):
+            for step in (0, 1):
+                person = fn(step, facing)
+                art = person.art.im
+                mask = person.mask.im
+                if facing == "left":
+                    save(art, OUT / "people" / f"{cast}-left-{step}.png")
+                    save(mask, OUT / "people" / f"{cast}-left-mask.png")
+                    save(flip(art), OUT / "people" / f"{cast}-right-{step}.png")
+                    save(flip(mask), OUT / "people" / f"{cast}-right-mask.png")
+                else:
+                    save(art, OUT / "people" / f"{cast}-{facing}-{step}.png")
+                    save(mask, OUT / "people" / f"{cast}-{facing}-mask.png")
+    build_tiles()
     for place in ("grass", "town", "water", "cave", "indoor"):
         for band in ("day", "evening", "night"):
-            im = Image.new("RGBA", (W, H), (0, 0, 0, 255))
-            px = im.load()
-            p = Pix(W, H)
-            p.im, p.px = im, px
-            if place == "cave":
-                for y in range(H):
-                    for x in range(W):
-                        px[x, y] = (32, 30, 40, 255)
-                p.ellipse(40, 18, 36, 16, (16, 14, 22, 255))
-                p.ellipse(250, 14, 48, 18, (16, 14, 22, 255))
-            elif place == "indoor":
-                for y in range(H):
-                    for x in range(W):
-                        px[x, y] = (214, 198, 164, 255) if ((x // 16 + y // 16) % 2 == 0) else (196, 178, 146, 255)
-            else:
-                top, mid, bot = skies[band]
-                for y in range(H):
-                    c = sky(y, H, top, mid, bot)
-                    for x in range(W):
-                        px[x, y] = c
-                if band == "day":
-                    p.ellipse(220, 34, 14, 14, (255, 236, 150, 255))
-                elif band == "evening":
-                    p.ellipse(64, 46, 16, 16, (255, 190, 80, 255))
-                else:
-                    p.ellipse(240, 26, 8, 8, (230, 236, 255, 255))
-                mcol = (96, 124, 164, 255) if band == "day" else ((130, 74, 96, 255) if band == "evening" else (28, 34, 64, 255))
-                p.tri([(0, 78), (48, 42), (110, 78)], mcol)
-                p.tri([(80, 78), (160, 30), (240, 78)], darken(mcol, 0.85))
-                p.tri([(200, 78), (270, 46), (340, 78)], mcol)
-                tree = (36, 112, 52, 255) if band != "night" else (16, 42, 28, 255)
-                for x in (12, 48, 250, 292):
-                    p.rect(x + 8, 70, 4, 18, (96, 64, 40, 255))
-                    p.ellipse(x + 10, 62, 16, 14, tree)
-                    p.ellipse(x + 6, 58, 6, 5, lighten(tree, 0.25))
-            ground = {
-                "day": (90, 162, 66, 255),
-                "evening": (74, 116, 50, 255),
-                "night": (28, 52, 34, 255),
-            }[band]
-            if place == "water":
-                ground = (48, 120, 96, 255)
-            if place == "cave":
-                ground = (62, 58, 68, 255)
-            if place == "indoor":
-                ground = (176, 150, 112, 255)
-            p.rect(0, 84, W, H - 84, ground)
-            if place != "indoor":
-                for x in range(0, W, 6):
-                    p.put(x, 96 + (x % 5), lighten(ground, 0.2))
-            dirt = (112, 78, 48, 255) if band != "night" else (48, 36, 30, 255)
-            p.ellipse(78, 120, 64, 16, dirt)
-            p.ellipse(78, 116, 58, 12, lighten(ground, 0.06))
-            p.ellipse(242, 102, 58, 16, dirt)
-            p.ellipse(242, 98, 52, 12, lighten(ground, 0.08))
-            if place == "water":
-                p.rect(0, 128, W, 22, (36, 110, 180, 255))
-                p.rect(20, 134, 36, 2, (180, 220, 245, 255))
-            if band == "night" and place != "indoor":
-                for x, y in ((24, 36), (110, 22), (180, 48), (300, 30), (150, 70)):
-                    p.put(x, y, (230, 255, 140, 255))
-            im.save(dest / f"{place}-{band}.png")
-
-
-def main():
-    make_creatures()
-    make_people()
-    make_tiles()
-    make_backgrounds()
+            save(battle_bg(place, band), OUT / "battle" / f"{place}-{band}.png")
     print("ok", OUT)
 
 

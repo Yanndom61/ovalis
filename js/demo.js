@@ -253,9 +253,9 @@ async function showFusion(game, child, a, b) {
     const { ctx, w, h } = fitCanvas(canvas);
     ctx.fillStyle = "#d5ecff";
     ctx.fillRect(0, 0, w, h);
-    drawCreature(ctx, child.species, { x: w * 0.36, y: h * 0.9, size: h * 0.78, side: "front" });
-    drawCreature(ctx, a.species, { x: w * 0.7, y: h * 0.58, size: h * 0.36, side: "front" });
-    drawCreature(ctx, b.species, { x: w * 0.88, y: h * 0.58, size: h * 0.36, side: "front" });
+    drawCreature(ctx, child.species, { x: w * 0.4, y: h * 0.96, size: h * 0.92, side: "front" });
+    drawCreature(ctx, a.species, { x: w * 0.78, y: h * 0.42, size: h * 0.28, side: "front" });
+    drawCreature(ctx, b.species, { x: w * 0.9, y: h * 0.42, size: h * 0.28, side: "front" });
     ctx.fillStyle = "#1b140c";
     ctx.font = "700 22px Atkinson Hyperlegible, sans-serif";
     ctx.fillText("Parents", w * 0.7, 28);
