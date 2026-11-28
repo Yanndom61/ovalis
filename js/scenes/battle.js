@@ -9,6 +9,7 @@ import { creatureName, receiveCreature, seeSpecies, statsOf, takeItem, countItem
 import { statusName, STATUSES } from "../data/statuses.js";
 import { drawCreature } from "../render/creature.js";
 import { el, fitCanvas, hideToast, typePill, typeRow } from "../ui.js";
+import { layoutBattle } from "../render/battle-layout.js";
 
 const STAT_FR = {
   atk: "attaque", def: "défense", spa: "attaque spéciale", spd: "défense spéciale", spe: "vitesse",
@@ -179,7 +180,6 @@ function fillPlate(node, creature, mine) {
   const types = el("div", "plate-types");
   for (const id of sp.types) types.append(typePill(id));
   node.append(types);
-  node.append(el("div", "plate-gender", GENDER_LABEL[creature.gender] || ""));
   const hpRow = el("div", "hp-row");
   hpRow.append(el("span", "hp-word", "PV"));
   const hp = el("div", "hp");
@@ -204,6 +204,7 @@ function lungeOf(b, who) {
 
 export function drawBattle(b) {
   if (!b?.root?.isConnected) return;
+  layoutBattle(b.root);
   paintSprite(b.myCanvas, player(b).ref, "back", lungeOf(b, "mine"), b.flash === "mine", b.sparks === "mine");
   paintSprite(b.foeCanvas, foe(b).ref, "front", lungeOf(b, "foe"), b.flash === "foe", b.sparks === "foe");
 }
@@ -213,7 +214,7 @@ function paintSprite(canvas, creature, side, lunge, flash, sparks) {
   ctx.clearRect(0, 0, w, h);
   drawCreature(ctx, creature.species, {
     x: w / 2,
-    y: h * 0.92,
+    y: h * 0.99,
     size: Math.min(w, h) * 0.96,
     gender: creature.gender,
     side,

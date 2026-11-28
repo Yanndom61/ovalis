@@ -51,9 +51,18 @@ body {
 #app[data-text="grand"] { --fs: 22px; }
 #app[data-text="tres"] { --fs: 26px; }
 
+html, body {
+  height: 100%;
+  height: 100dvh;
+}
 #app {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
   font-size: var(--fs);
   line-height: 1.35;
 }
@@ -194,19 +203,59 @@ input {
 }
 
 .title-box {
-  margin: auto;
-  width: min(620px, 100%);
+  margin: 8px 148px 8px auto;
+  width: min(420px, 46%);
   padding: 10px 14px 8px;
-  max-height: calc(100% - 8px);
+  max-height: calc(100% - 16px);
   overflow: auto;
 }
 .title-box .help, .title-box .lead { margin: 0.2em 0; }
 .logo {
-  font-size: 2em;
-  line-height: 1;
+  font-size: 2.4em;
+  line-height: 0.95;
   margin: 0 0 4px;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  background: linear-gradient(#fff8d0, #e39b00);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 2px #1b140c;
+  paint-order: stroke fill;
 }
+.version-tag {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 3;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  background: #1b140c;
+  color: #fff6e8;
+  border-radius: 8px;
+  padding: 2px 8px;
+}
+.title-screen { justify-content: flex-end; align-items: center; }
+.fs-prompt {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff6e8;
+  color: #1b140c;
+  border: 4px solid #1b140c;
+  border-radius: 16px;
+  padding: 8px 12px;
+  pointer-events: auto;
+}
+.fs-prompt p { margin: 0; font-weight: 700; }
+.fs-prompt .choice { width: auto; }
+.fs-choice { display: flex; align-items: center; }
 .eyebrow { margin: 0; font-weight: 700; color: #8a3e12; }
 .lead, .help, p { margin: 0.35em 0; }
 h2, h3 { margin: 0.2em 0 0.4em; line-height: 1.2; }
@@ -316,36 +365,45 @@ h2, h3 { margin: 0.2em 0 0.4em; line-height: 1.2; }
   inset: 0;
   pointer-events: none;
 }
-.battle-field { position: absolute; inset: 0; }
+.battle-field {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 28%;
+}
 .battle-sprite { position: absolute; }
-.battle-sprite.foe { width: 24%; height: 36%; left: 60%; bottom: 60%; right: auto; top: auto; }
-.battle-sprite.foe.giant { width: 32%; height: 48%; left: 54%; bottom: 50%; }
+.battle-sprite.foe { right: 2%; top: 2%; left: auto; bottom: auto; }
+.battle-sprite.mine { left: 2%; bottom: 0; top: auto; right: auto; }
 .platform { display: none; }
 .fusion-card { width: min(640px, 92%); margin: 4px auto 0; padding: 6px 10px 8px; }
 .fusion-card canvas { width: 100%; height: 156px; background: #d7ecff; border-radius: 12px; image-rendering: pixelated; }
 .duo-slot { position: absolute; }
-.duo-slot.mine-a { width: 30%; height: 58%; left: 1%; bottom: 0; }
-.duo-slot.mine-b { width: 28%; height: 52%; left: 24%; bottom: 4%; }
-.duo-slot.foe-a { width: 28%; height: 52%; right: 24%; top: 8%; }
-.duo-slot.foe-b { width: 30%; height: 58%; right: 1%; top: 2%; }
-.battle-sprite.mine { width: 28%; height: 42%; left: 10%; bottom: 22%; top: auto; }
+.duo-slot.mine-a { width: 28%; height: 46%; left: 1%; bottom: 0; }
+.duo-slot.mine-b { width: 24%; height: 40%; left: 30%; bottom: 4%; }
+.duo-slot.foe-a { width: 24%; height: 40%; right: 30%; top: 8%; }
+.duo-slot.foe-b { width: 28%; height: 46%; right: 1%; top: 1%; }
 .plate {
   position: absolute;
-  width: min(250px, 36%);
-  padding: 4px 8px 6px;
+  width: 26%;
+  max-width: 26%;
+  padding: 3px 6px 4px;
   pointer-events: none;
-  font-size: 0.95em;
-  line-height: 1.15;
-  border-radius: 12px;
+  font-size: 0.82em;
+  line-height: 1.05;
+  border-radius: 10px;
   box-shadow: inset 0 0 0 2px #fff, 2px 2px 0 #1a140c;
 }
-.plate.foe { top: 8px; left: 8px; right: auto; }
-.plate.mine { top: auto; bottom: 118px; right: 156px; left: auto; width: min(200px, 24%); z-index: 2; }
-.plate-types { margin: 2px 0 4px; }
+.plate.foe { top: 4px; left: 4px; right: auto; bottom: auto; }
+.plate.mine { top: auto; bottom: 4px; right: 4px; left: auto; }
+.plate-types { margin: 1px 0 2px; display: flex; flex-wrap: nowrap; }
+.plate .type-pill { padding: 0 7px 0 4px; font-size: 0.9em; }
+.plate-head { flex-wrap: nowrap; }
+.plate-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plate-gender { font-size: 0.85em; font-weight: 700; }
 .hp-row { display: flex; align-items: center; gap: 6px; }
 .hp-word { font-weight: 700; }
-.plate .hp { flex: 1; height: 12px; margin: 0; }
+.plate .hp { flex: 1; height: 6px; margin: 0; border-width: 1px; }
 .battle-cmds .choice:nth-child(1) { background: #d64545; color: #fff; }
 .battle-cmds .choice:nth-child(2) { background: #3c78d0; color: #fff; }
 .battle-cmds .choice:nth-child(3) { background: #3aaa4a; color: #fff; }
@@ -368,20 +426,40 @@ h2, h3 { margin: 0.2em 0 0.4em; line-height: 1.2; }
 
 .battle-panel {
   position: absolute;
-  left: 8px;
-  right: 156px;
-  bottom: 8px;
-  height: 108px;
+  left: 6px;
+  right: 158px;
+  bottom: 4px;
+  height: calc(28% - 6px);
   pointer-events: auto;
   margin: 0;
   max-height: none;
   overflow: auto;
-  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
   background: #16365c;
   color: #fff;
   border-color: #0c2240;
 }
-.battle-panel h2 { color: #fff; background: #102848; border-radius: 8px; padding: 6px 10px; }
+.battle-panel h2 {
+  color: #fff;
+  background: #102848;
+  border-radius: 8px;
+  padding: 2px 8px;
+  margin: 0 0 4px;
+  font-size: 0.95em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.battle-panel .menu-list { flex: 1; min-height: 0; gap: 4px; }
+.battle-panel .menu-list.cols-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.battle-panel .choice { min-height: 28px; padding: 4px 8px; border-radius: 10px; color: #1b140c; }
+.battle-panel .menu-list.cols-2 .choice { min-height: 0; }
 .battle-text { padding: 4px; }
 .move-name { display: block; }
 .move-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-weight: 400; }
@@ -1440,13 +1518,13 @@ button:focus-visible, input:focus-visible {
       state.party.push(creature);
       return { where: "equipe" };
     }
-    let box = state.boxes[state.boxes.length - 1];
-    if (!box || box.creatures.length >= 30) {
-      box = { name: `Bo\xEEte ${state.boxes.length + 1}`, creatures: [] };
-      state.boxes.push(box);
+    let box2 = state.boxes[state.boxes.length - 1];
+    if (!box2 || box2.creatures.length >= 30) {
+      box2 = { name: `Bo\xEEte ${state.boxes.length + 1}`, creatures: [] };
+      state.boxes.push(box2);
     }
-    box.creatures.push(creature);
-    return { where: "boite", box: box.name };
+    box2.creatures.push(creature);
+    return { where: "boite", box: box2.name };
   }
   function giveItem(state, itemId, count = 1) {
     state.bag[itemId] = (state.bag[itemId] || 0) + count;
@@ -2939,6 +3017,106 @@ button:focus-visible, input:focus-visible {
     return t;
   }
 
+  // js/render/battle-layout.js
+  function box(el2) {
+    const r = el2.getBoundingClientRect();
+    return { x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height };
+  }
+  function overlaps(a, b) {
+    if (a.w < 4 || a.h < 4 || b.w < 4 || b.h < 4) return false;
+    return a.x < b.r - 1 && a.r > b.x + 1 && a.y < b.b - 1 && a.b > b.y + 1;
+  }
+  function layoutBattle(root) {
+    const field = root?.querySelector?.(".battle-field");
+    if (!field) return [];
+    const width = field.clientWidth;
+    const height = field.clientHeight;
+    if (width < 40 || height < 40) return [];
+    const cardW = Math.round(Math.min(width * 0.26, 220));
+    const foe2 = field.querySelector(".battle-sprite.foe");
+    const mine = field.querySelector(".battle-sprite.mine");
+    const foePlate = field.querySelector(".plate.foe");
+    const myPlate = field.querySelector(".plate.mine");
+    const buttonGap = 156;
+    if (foe2) {
+      const giant = foe2.classList.contains("giant");
+      const foeH = Math.round(height * (giant ? 0.62 : 0.5));
+      place(foe2, {
+        width: Math.round(width * (giant ? 0.34 : 0.28)),
+        height: foeH,
+        right: Math.round(width * 0.04),
+        bottom: Math.round(height * 0.3)
+      });
+    }
+    if (mine) {
+      place(mine, {
+        width: Math.round(width * 0.3),
+        height: Math.round(height * 0.52),
+        left: Math.round(width * 0.03),
+        bottom: 0
+      });
+    }
+    for (const slot of field.querySelectorAll(".duo-slot")) {
+      slot.style.position = "absolute";
+    }
+    if (foePlate) {
+      place(foePlate, { width: cardW, top: 4, left: 4 });
+    }
+    if (myPlate) {
+      place(myPlate, { width: cardW, right: buttonGap, bottom: 4 });
+    }
+    if (foe2 && myPlate) {
+      const plateH = myPlate.getBoundingClientRect().height || 64;
+      const lifted = Math.max(parseFloat(foe2.style.bottom) || 0, Math.ceil(plateH + 12));
+      foe2.style.bottom = `${lifted}px`;
+      const maxH = Math.max(72, height - lifted - 6);
+      if (parseFloat(foe2.style.height) > maxH) foe2.style.height = `${maxH}px`;
+    }
+    for (let pass = 0; pass < 4; pass++) {
+      const hits = overlapsIn(field);
+      if (!hits.length) break;
+      for (const hit of hits) {
+        if (hit.sprite.classList.contains("foe")) {
+          const bottom = parseFloat(hit.sprite.style.bottom) || 0;
+          hit.sprite.style.bottom = `${bottom + 8}px`;
+          shrink(hit.sprite, "height", 0.92);
+        } else {
+          shrink(hit.sprite, "height", 0.9);
+        }
+      }
+    }
+    const left = overlapsIn(field);
+    if (left.length && (globalThis.OVALIS_TEST || /(?:\?|&)dev\b/.test(location.search))) {
+      console.warn("Ovalis: une carte de combat recouvre un sprite.", left.map((hit) => hit.sprite.className));
+    }
+    return left;
+  }
+  function place(el2, box2) {
+    el2.style.position = "absolute";
+    el2.style.width = box2.width != null ? `${box2.width}px` : el2.style.width;
+    el2.style.height = box2.height != null ? `${box2.height}px` : el2.style.height;
+    for (const edge of ["top", "right", "bottom", "left"]) {
+      el2.style[edge] = box2[edge] != null ? `${box2[edge]}px` : "auto";
+    }
+  }
+  function shrink(el2, prop, factor) {
+    const current = parseFloat(el2.style[prop]) || el2.getBoundingClientRect()[prop === "height" ? "height" : "width"];
+    el2.style[prop] = `${Math.max(48, Math.round(current * factor))}px`;
+  }
+  function overlapsIn(field) {
+    const sprites = [...field.querySelectorAll(".battle-sprite")];
+    const plates = [...field.querySelectorAll(".plate")];
+    const hits = [];
+    for (const plate of plates) {
+      const plateBox = box(plate);
+      for (const sprite of sprites) {
+        const spriteBox = box(sprite);
+        if (overlaps(plateBox, spriteBox)) hits.push({ plate, sprite });
+      }
+    }
+    return hits;
+  }
+
   // js/scenes/battle.js
   var STAT_FR = {
     atk: "attaque",
@@ -3106,7 +3284,6 @@ button:focus-visible, input:focus-visible {
     const types = el("div", "plate-types");
     for (const id of sp.types) types.append(typePill(id));
     node.append(types);
-    node.append(el("div", "plate-gender", GENDER_LABEL[creature.gender] || ""));
     const hpRow = el("div", "hp-row");
     hpRow.append(el("span", "hp-word", "PV"));
     const hp = el("div", "hp");
@@ -3129,6 +3306,7 @@ button:focus-visible, input:focus-visible {
   }
   function drawBattle(b) {
     if (!b?.root?.isConnected) return;
+    layoutBattle(b.root);
     paintSprite(b.myCanvas, player(b).ref, "back", lungeOf(b, "mine"), b.flash === "mine", b.sparks === "mine");
     paintSprite(b.foeCanvas, foe(b).ref, "front", lungeOf(b, "foe"), b.flash === "foe", b.sparks === "foe");
   }
@@ -3137,7 +3315,7 @@ button:focus-visible, input:focus-visible {
     ctx.clearRect(0, 0, w, h);
     drawCreature(ctx, creature.species, {
       x: w / 2,
-      y: h * 0.92,
+      y: h * 0.99,
       size: Math.min(w, h) * 0.96,
       gender: creature.gender,
       side,
@@ -3288,9 +3466,9 @@ button:focus-visible, input:focus-visible {
       await game2.say(null, `${sp.name} te rejoint !`);
       const nick = await game2.askText("Un surnom ? Laisse vide pour garder le nom.", "");
       if (nick) foeC.nickname = nick;
-      const place = receiveCreature(game2.state, foeC);
-      if (place.where === "boite") {
-        await game2.say(null, `Ton \xE9quipe est compl\xE8te. ${creatureName(foeC)} va dans ${place.box}.`);
+      const place2 = receiveCreature(game2.state, foeC);
+      if (place2.where === "boite") {
+        await game2.say(null, `Ton \xE9quipe est compl\xE8te. ${creatureName(foeC)} va dans ${place2.box}.`);
       }
       b.caught = true;
       return "caught";
@@ -3581,6 +3759,189 @@ button:focus-visible, input:focus-visible {
     await b.game.say(null, `${creatureName(creature)} oublie ${old} et apprend ${move.name}.`);
   }
 
+  // js/scenes/duo.js
+  function living(list) {
+    return list.some((c) => c.currentHp > 0);
+  }
+  function firstLiving(list) {
+    return list.find((c) => c.currentHp > 0) || null;
+  }
+  function strike(attacker, defender) {
+    const move = attacker.moves.find((m) => m.pp > 0 && getMove(m.id).power > 0) || attacker.moves[0];
+    const def = getMove(move.id);
+    if (move.pp > 0) move.pp -= 1;
+    if (!def.power) return { name: def.name, dmg: 0, phrase: "" };
+    const a = statsOf(attacker);
+    const d = statsOf(defender);
+    const spec = def.category === "special";
+    const stab = getSpecies(attacker.species).types.includes(def.type);
+    const eff = effectiveness(def.type, getSpecies(defender.species).types);
+    const dmg = calcDamage({
+      level: attacker.level,
+      power: def.power,
+      atk: spec ? a.spa : a.atk,
+      def: spec ? d.spd : d.def,
+      stab,
+      eff
+    });
+    defender.currentHp = Math.max(0, defender.currentHp - dmg);
+    return { name: def.name, dmg, phrase: effectPhrase(eff) };
+  }
+  function paint(canvas, creature, side) {
+    const { ctx, w, h } = fitCanvas(canvas);
+    ctx.clearRect(0, 0, w, h);
+    if (!creature) return;
+    drawCreature(ctx, creature.species, {
+      x: w / 2,
+      y: h * 0.99,
+      size: Math.min(w, h) * 0.96,
+      side,
+      fainted: creature.currentHp <= 0
+    });
+  }
+  async function runDuo(game2, allies, foes) {
+    const root = el("div", "battle-ui");
+    const field = el("div", "battle-field");
+    const slots = {
+      mineA: el("canvas", "battle-sprite duo-slot mine-a"),
+      mineB: el("canvas", "battle-sprite duo-slot mine-b"),
+      foeA: el("canvas", "battle-sprite duo-slot foe-a"),
+      foeB: el("canvas", "battle-sprite duo-slot foe-b")
+    };
+    const panel = el("div", "battle-panel");
+    field.append(slots.foeA, slots.foeB, slots.mineA, slots.mineB);
+    root.append(field, panel);
+    game2.ui.append(root);
+    const redraw = () => {
+      layoutBattle(root);
+      paint(slots.mineA, allies[0], "back");
+      paint(slots.mineB, allies[1], "back");
+      paint(slots.foeA, foes[0], "front");
+      paint(slots.foeB, foes[1], "front");
+    };
+    game2.battle = { time: 0, paint: redraw, allies, foes };
+    game2.mode = "battle";
+    game2.applyChrome();
+    redraw();
+    try {
+      await game2.say(null, "Combat \xE0 deux. Tes deux premiers compagnons se battent ensemble.");
+      while (living(allies) && living(foes)) {
+        const actor = firstLiving(allies);
+        const target = firstLiving(foes);
+        const choices = actor.moves.filter((m) => m.pp > 0).map((m) => {
+          const def = getMove(m.id);
+          return { id: m.id, label: def.name, detail: `${m.pp} PP` };
+        });
+        const moveId = await game2.menu(`Que doit faire ${creatureName(actor)} ?`, choices, { host: panel, cancel: false, columns: 2, listClass: "battle-cmds" });
+        const chosen = actor.moves.find((m) => m.id === moveId) || actor.moves[0];
+        const hit = strike({ ...actor, moves: [chosen, ...actor.moves] }, target);
+        await game2.say(null, `${creatureName(actor)} utilise ${hit.name}. ${hit.phrase || ""}`.trim());
+        redraw();
+        if (!living(foes)) break;
+        const partner = allies.find((c) => c !== actor && c.currentHp > 0);
+        if (partner) {
+          const foe2 = firstLiving(foes);
+          const ph = strike(partner, foe2);
+          await game2.say(null, `${creatureName(partner)} aide avec ${ph.name}. ${ph.phrase || ""}`.trim());
+          redraw();
+        }
+        if (!living(foes)) break;
+        for (const foe2 of foes) {
+          if (foe2.currentHp <= 0) continue;
+          const victim = firstLiving(allies);
+          if (!victim) break;
+          const fh = strike(foe2, victim);
+          await game2.say(null, `${creatureName(foe2)} utilise ${fh.name}. ${fh.phrase || ""}`.trim());
+          redraw();
+        }
+      }
+      if (!living(allies)) {
+        await game2.say(null, "Tes deux compagnons sont K.O.");
+        return "lose";
+      }
+      await game2.say(null, "Les deux adversaires sont K.O. Vous gagnez le combat \xE0 deux !");
+      return "win";
+    } finally {
+      root.remove();
+      game2.battle = null;
+      if (game2.mode === "battle") game2.mode = "world";
+      game2.applyChrome();
+    }
+  }
+
+  // js/core/fullscreen.js
+  var wanted = false;
+  var banner = null;
+  function fullscreenOn() {
+    return !!document.fullscreenElement;
+  }
+  async function enterFullscreen() {
+    wanted = true;
+    const root = document.documentElement;
+    try {
+      if (!document.fullscreenElement) await root.requestFullscreen();
+    } catch {
+      wanted = false;
+      return false;
+    }
+    try {
+      await screen.orientation?.lock?.("landscape");
+    } catch {
+    }
+    hidePrompt();
+    return true;
+  }
+  async function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      wanted = false;
+      try {
+        await document.exitFullscreen();
+      } catch {
+      }
+      return false;
+    }
+    return enterFullscreen();
+  }
+  function watchFullscreenExit() {
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && wanted) showPrompt();
+      else hidePrompt();
+    });
+  }
+  function icon() {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "22");
+    svg.setAttribute("height", "22");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = "<path fill='currentColor' d='M4 9V4h5v2H6v3H4zm10-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 3v-3h2v5h-5v-2h3z'/>";
+    svg.style.verticalAlign = "middle";
+    svg.style.marginRight = "8px";
+    return svg;
+  }
+  function fillFullscreen(btn) {
+    btn.classList.add("fs-choice");
+    btn.replaceChildren(icon(), document.createTextNode(fullscreenOn() ? " Quitter le plein \xE9cran" : " Plein \xE9cran"));
+  }
+  function showPrompt() {
+    if (banner) return;
+    banner = document.createElement("div");
+    banner.className = "fs-prompt";
+    const text = document.createElement("p");
+    text.textContent = "Plein \xE9cran quitt\xE9.";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "choice primary";
+    btn.textContent = "Revenir en plein \xE9cran";
+    btn.addEventListener("click", () => enterFullscreen());
+    banner.append(text, btn);
+    document.body.append(banner);
+  }
+  function hidePrompt() {
+    banner?.remove();
+    banner = null;
+  }
+
   // js/scenes/menus.js
   var BATTLE_SPEEDS = [1, 2, 3, 0];
   var BATTLE_SPEED_LABEL = { 1: "normale", 2: "rapide", 3: "tr\xE8s rapide", 0: "d\xE9sactiv\xE9e" };
@@ -3592,10 +3953,11 @@ button:focus-visible, input:focus-visible {
     return new Promise((resolve) => {
       const save = loadSave();
       const root = el("div", "screen title-screen");
-      const box = el("div", "title-box");
-      box.append(el("p", "eyebrow", globalThis.OVALIS_TEST ? "Essai : une aventure courte" : "Le continent des compagnons"));
-      box.append(el("h1", "logo", "Ovalis"));
-      box.append(el("p", "lead", "Tu te fais des amis cr\xE9atures, et tu pars \xE0 l'aventure."));
+      root.append(el("p", "version-tag", "v5"));
+      const box2 = el("div", "title-box");
+      box2.append(el("p", "eyebrow", globalThis.OVALIS_TEST ? "Essai : une aventure courte" : "Le continent des compagnons"));
+      box2.append(el("h1", "logo", "Ovalis"));
+      box2.append(el("p", "lead", "Tu te fais des amis cr\xE9atures, et tu pars \xE0 l'aventure."));
       const list = el("div", "menu-list");
       const add = (label, id, disabled, detail) => {
         const btn = el("button", "choice", label);
@@ -3614,11 +3976,15 @@ button:focus-visible, input:focus-visible {
       settings.type = "button";
       settings.addEventListener("click", () => openSettings(game2));
       list.append(settings);
-      box.append(list);
+      const full = el("button", "choice", "Plein \xE9cran");
+      full.type = "button";
+      full.addEventListener("click", () => enterFullscreen());
+      list.append(full);
+      box2.append(list);
       const help = el("p", "help");
       help.append("Pouce gauche : marcher. A confirme. B ouvre le menu.");
-      box.append(help);
-      root.append(box);
+      box2.append(help);
+      root.append(box2);
       game2.ui.append(root);
     });
   }
@@ -3834,9 +4200,9 @@ button:focus-visible, input:focus-visible {
     return new Promise((resolve) => {
       hideToast();
       const root = el("div", "screen");
-      const box = el("div", "panel starter-wrap");
-      box.append(el("h2", null, "Choisis ton compagnon"));
-      box.append(el("p", "help", "Il grandira avec toi. Les deux autres, tu pourras les rencontrer plus tard."));
+      const box2 = el("div", "panel starter-wrap");
+      box2.append(el("h2", null, "Choisis ton compagnon"));
+      box2.append(el("p", "help", "Il grandira avec toi. Les deux autres, tu pourras les rencontrer plus tard."));
       const row = el("div", "starter-row");
       const stops = [];
       for (const id of STARTERS) {
@@ -3870,8 +4236,8 @@ button:focus-visible, input:focus-visible {
           });
         }));
       }
-      box.append(row);
-      root.append(box);
+      box2.append(row);
+      root.append(box2);
       game2.ui.append(root);
     });
   }
@@ -3882,6 +4248,7 @@ button:focus-visible, input:focus-visible {
       { id: "dex", label: "Bestiaire" },
       { id: "card", label: "Carte de dresseur" },
       { id: "settings", label: "R\xE9glages" },
+      { id: "full", fill: fillFullscreen },
       { id: "save", label: "Enregistrer maintenant" },
       { id: "title", label: "Retour \xE0 l'\xE9cran titre" },
       { id: "close", label: "Fermer" }
@@ -3891,6 +4258,7 @@ button:focus-visible, input:focus-visible {
     else if (pick === "dex") await openDex(game2);
     else if (pick === "card") await openCard(game2);
     else if (pick === "settings") await openSettings(game2);
+    else if (pick === "full") await toggleFullscreen();
     else if (pick === "save") {
       game2.save();
       await game2.say(null, "C'est enregistr\xE9 sur cet appareil.");
@@ -4153,6 +4521,7 @@ button:focus-visible, input:focus-visible {
         { id: "cb", label: `Rep\xE8res de couleurs : ${s.colorblind ? "oui" : "non"}` },
         { id: "bspeed", label: `Animations de combat : ${BATTLE_SPEED_LABEL[s.battleSpeed ?? 1]}` },
         { id: "buttons", label: "D\xE9placer et agrandir les boutons A et B" },
+        { id: "full", fill: fillFullscreen },
         { id: "export", label: "Copier la sauvegarde dans un fichier" },
         { id: "import", label: "Lire un fichier de sauvegarde" },
         { id: "wipe", label: "Effacer la partie sur cet appareil" },
@@ -4172,6 +4541,7 @@ button:focus-visible, input:focus-visible {
       else if (pick === "cb") s.colorblind = !s.colorblind;
       else if (pick === "bspeed") s.battleSpeed = cycle(BATTLE_SPEEDS, s.battleSpeed ?? 1);
       else if (pick === "buttons") await placeButtons(game2);
+      else if (pick === "full") await toggleFullscreen();
       else if (pick === "export") {
         if (!game2.state && !loadSave()) {
           await game2.say(null, "Aucune partie \xE0 copier pour l'instant.");
@@ -4268,12 +4638,12 @@ button:focus-visible, input:focus-visible {
     function paint2() {
       stops.forEach((fn) => fn());
       stops.length = 0;
-      const box = game2.state.boxes[boxIndex];
+      const box2 = game2.state.boxes[boxIndex];
       panel.replaceChildren();
       panel.append(el("h2", null, "Bo\xEEtes des compagnons"));
       const cols = el("div", "storage-cols");
       cols.append(column("\xC9quipe", game2.state.party, "party"));
-      cols.append(column(box.name, box.creatures, "box"));
+      cols.append(column(box2.name, box2.creatures, "box"));
       panel.append(cols);
       const actions = el("div", "row-actions");
       const deposit = el("button", "choice", "D\xE9poser");
@@ -4368,12 +4738,12 @@ button:focus-visible, input:focus-visible {
     });
   }
   function putInBox(game2, boxIndex, creature) {
-    let box = game2.state.boxes[boxIndex];
-    if (!box || box.creatures.length >= 30) {
-      box = { name: `Bo\xEEte ${game2.state.boxes.length + 1}`, creatures: [] };
-      game2.state.boxes.push(box);
+    let box2 = game2.state.boxes[boxIndex];
+    if (!box2 || box2.creatures.length >= 30) {
+      box2 = { name: `Bo\xEEte ${game2.state.boxes.length + 1}`, creatures: [] };
+      game2.state.boxes.push(box2);
     }
-    box.creatures.push(creature);
+    box2.creatures.push(creature);
   }
   async function talkTo(game2, npc) {
     if (npc.role === "healer") {
@@ -4481,115 +4851,6 @@ button:focus-visible, input:focus-visible {
         resolve();
       });
     });
-  }
-
-  // js/scenes/duo.js
-  function living(list) {
-    return list.some((c) => c.currentHp > 0);
-  }
-  function firstLiving(list) {
-    return list.find((c) => c.currentHp > 0) || null;
-  }
-  function strike(attacker, defender) {
-    const move = attacker.moves.find((m) => m.pp > 0 && getMove(m.id).power > 0) || attacker.moves[0];
-    const def = getMove(move.id);
-    if (move.pp > 0) move.pp -= 1;
-    if (!def.power) return { name: def.name, dmg: 0, phrase: "" };
-    const a = statsOf(attacker);
-    const d = statsOf(defender);
-    const spec = def.category === "special";
-    const stab = getSpecies(attacker.species).types.includes(def.type);
-    const eff = effectiveness(def.type, getSpecies(defender.species).types);
-    const dmg = calcDamage({
-      level: attacker.level,
-      power: def.power,
-      atk: spec ? a.spa : a.atk,
-      def: spec ? d.spd : d.def,
-      stab,
-      eff
-    });
-    defender.currentHp = Math.max(0, defender.currentHp - dmg);
-    return { name: def.name, dmg, phrase: effectPhrase(eff) };
-  }
-  function paint(canvas, creature, side) {
-    const { ctx, w, h } = fitCanvas(canvas);
-    ctx.clearRect(0, 0, w, h);
-    if (!creature) return;
-    drawCreature(ctx, creature.species, {
-      x: w / 2,
-      y: h * 0.92,
-      size: Math.min(w, h) * 0.96,
-      side,
-      fainted: creature.currentHp <= 0
-    });
-  }
-  async function runDuo(game2, allies, foes) {
-    const root = el("div", "battle-ui");
-    const field = el("div", "battle-field");
-    const slots = {
-      mineA: el("canvas", "battle-sprite duo-slot mine-a"),
-      mineB: el("canvas", "battle-sprite duo-slot mine-b"),
-      foeA: el("canvas", "battle-sprite duo-slot foe-a"),
-      foeB: el("canvas", "battle-sprite duo-slot foe-b")
-    };
-    const panel = el("div", "battle-panel");
-    field.append(slots.foeA, slots.foeB, slots.mineA, slots.mineB);
-    root.append(field, panel);
-    game2.ui.append(root);
-    const redraw = () => {
-      paint(slots.mineA, allies[0], "back");
-      paint(slots.mineB, allies[1], "back");
-      paint(slots.foeA, foes[0], "front");
-      paint(slots.foeB, foes[1], "front");
-    };
-    game2.battle = { time: 0, paint: redraw, allies, foes };
-    game2.mode = "battle";
-    game2.applyChrome();
-    redraw();
-    try {
-      await game2.say(null, "Combat \xE0 deux. Tes deux premiers compagnons se battent ensemble.");
-      while (living(allies) && living(foes)) {
-        const actor = firstLiving(allies);
-        const target = firstLiving(foes);
-        const choices = actor.moves.filter((m) => m.pp > 0).map((m) => {
-          const def = getMove(m.id);
-          return { id: m.id, label: def.name, detail: `${m.pp} PP` };
-        });
-        const moveId = await game2.menu(`Que doit faire ${creatureName(actor)} ?`, choices, { host: panel, cancel: false });
-        const chosen = actor.moves.find((m) => m.id === moveId) || actor.moves[0];
-        const hit = strike({ ...actor, moves: [chosen, ...actor.moves] }, target);
-        await game2.say(null, `${creatureName(actor)} utilise ${hit.name}. ${hit.phrase || ""}`.trim());
-        redraw();
-        if (!living(foes)) break;
-        const partner = allies.find((c) => c !== actor && c.currentHp > 0);
-        if (partner) {
-          const foe2 = firstLiving(foes);
-          const ph = strike(partner, foe2);
-          await game2.say(null, `${creatureName(partner)} aide avec ${ph.name}. ${ph.phrase || ""}`.trim());
-          redraw();
-        }
-        if (!living(foes)) break;
-        for (const foe2 of foes) {
-          if (foe2.currentHp <= 0) continue;
-          const victim = firstLiving(allies);
-          if (!victim) break;
-          const fh = strike(foe2, victim);
-          await game2.say(null, `${creatureName(foe2)} utilise ${fh.name}. ${fh.phrase || ""}`.trim());
-          redraw();
-        }
-      }
-      if (!living(allies)) {
-        await game2.say(null, "Tes deux compagnons sont K.O.");
-        return "lose";
-      }
-      await game2.say(null, "Les deux adversaires sont K.O. Vous gagnez le combat \xE0 deux !");
-      return "win";
-    } finally {
-      root.remove();
-      game2.battle = null;
-      if (game2.mode === "battle") game2.mode = "world";
-      game2.applyChrome();
-    }
   }
 
   // js/demo.js
@@ -4809,12 +5070,12 @@ button:focus-visible, input:focus-visible {
     const card = el("div", "screen");
     card.style.alignItems = "flex-start";
     card.style.justifyContent = "center";
-    const box = el("div", "panel fusion-card");
-    box.append(el("h2", null, creatureName(child)));
-    box.append(el("p", null, `Fusion de ${creatureName(a)} et ${creatureName(b)}.`));
+    const box2 = el("div", "panel fusion-card");
+    box2.append(el("h2", null, creatureName(child)));
+    box2.append(el("p", null, `Fusion de ${creatureName(a)} et ${creatureName(b)}.`));
     const canvas = el("canvas");
-    box.append(canvas);
-    card.append(box);
+    box2.append(canvas);
+    card.append(box2);
     game2.ui.append(card);
     const draw = () => {
       const { ctx, w, h } = fitCanvas(canvas);
@@ -4840,11 +5101,11 @@ button:focus-visible, input:focus-visible {
     const card = el("div", "screen");
     card.style.alignItems = "flex-start";
     card.style.justifyContent = "center";
-    const box = el("div", "panel fusion-card");
-    box.append(el("h2", null, "L'\u0153uf \xE9clot"));
+    const box2 = el("div", "panel fusion-card");
+    box2.append(el("h2", null, "L'\u0153uf \xE9clot"));
     const canvas = el("canvas");
-    box.append(canvas);
-    card.append(box);
+    box2.append(canvas);
+    card.append(box2);
     game2.ui.append(card);
     const paint2 = (born) => {
       const { ctx, w, h } = fitCanvas(canvas);
@@ -4923,7 +5184,7 @@ button:focus-visible, input:focus-visible {
     applyControlButtons() {
       const c = this.settings.controls;
       if (!c) return;
-      const place = (id, spec) => {
+      const place2 = (id, spec) => {
         const node = document.getElementById(id);
         if (!node || !spec) return;
         node.style.right = `${spec.right}px`;
@@ -4931,8 +5192,8 @@ button:focus-visible, input:focus-visible {
         node.style.width = `${spec.size}px`;
         node.style.height = `${spec.size}px`;
       };
-      place("btn-a", c.a);
-      place("btn-b", c.b);
+      place2("btn-a", c.a);
+      place2("btn-b", c.b);
     }
     persistSettings() {
       const s = this.settings;
@@ -5159,21 +5420,21 @@ button:focus-visible, input:focus-visible {
     say(speaker, text) {
       const speed = this.settings.textSpeed || "normal";
       const host = this.mode === "battle" ? this.battle?.panel : null;
-      const box = el("div", host ? "battle-text" : "dialogue");
+      const box2 = el("div", host ? "battle-text" : "dialogue");
       const who = speaker ? el("div", "who", speaker) : null;
       const body = el("p", "line", "");
       const hint = el("div", "hint", "A pour continuer");
-      if (who) box.append(who);
-      box.append(body, hint);
+      if (who) box2.append(who);
+      box2.append(body, hint);
       let root = null;
-      if (host) host.replaceChildren(box);
+      if (host) host.replaceChildren(box2);
       else {
         root = el("div", "screen dialogue-screen");
-        root.append(box);
+        root.append(box2);
         this.ui.append(root);
         root.addEventListener("pointerdown", () => this.input.tap());
       }
-      box.addEventListener("pointerdown", () => this.input.tap());
+      box2.addEventListener("pointerdown", () => this.input.tap());
       let shown = 0;
       let acc = 0;
       let finishedReveal = speed === "instant";
@@ -5338,21 +5599,21 @@ button:focus-visible, input:focus-visible {
     render() {
       const { ctx, w, h } = fitCanvas(this.view);
       if (this.mode === "battle") {
-        drawBattleBg(ctx, w, h, this.world.map?.id);
+        drawBattleBg(ctx, w, h);
+        const battleRoot = this.ui.querySelector(".battle-ui");
+        if (battleRoot) layoutBattle(battleRoot);
         if (this.battle?.paint) this.battle.paint();
         else if (this.battle) drawBattle(this.battle);
       } else if (this.mode === "world" && this.world.map) {
         this.world.render(ctx, w, h);
-      } else if (this.mode === "create") {
-        drawArena(ctx, w, h, this.time);
       } else {
-        drawArena(ctx, w, h, this.time);
-        STARTERS.forEach((id, i) => {
-          const x = w * (0.22 + i * 0.28);
+        drawBattleBg(ctx, w, h);
+        if (this.mode !== "create") STARTERS.forEach((id, i) => {
+          const x = w * 0.46 * (0.2 + i * 0.3);
           drawCreature(ctx, id, {
             x,
-            y: h * 0.78,
-            size: Math.min(180, h * 0.42),
+            y: h * 0.86,
+            size: Math.min(150, h * 0.34),
             gender: i === 2 ? "herm" : i === 1 ? "male" : "female",
             bob: Math.sin(this.time * 2.4 + i) * 6,
             eyeOpen: (this.time + i) % 4 < 0.12 ? 0.2 : 1
@@ -5361,8 +5622,8 @@ button:focus-visible, input:focus-visible {
       }
       for (const item of this.watchers) {
         if (!item.canvas.isConnected) continue;
-        const box = fitCanvas(item.canvas);
-        item.fn(box.ctx, box.w, box.h, this.time);
+        const box2 = fitCanvas(item.canvas);
+        item.fn(box2.ctx, box2.w, box2.h, this.time);
       }
       this.input.paintStick();
     }
@@ -5406,26 +5667,23 @@ button:focus-visible, input:focus-visible {
     if (!t) return null;
     return t.slice(0, 12);
   }
-  function drawArena(ctx, w, h, time) {
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#8FD0FF");
-    sky.addColorStop(0.45, "#B7E3A1");
-    sky.addColorStop(1, "#67A84A");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    for (let i = 0; i < 4; i++) {
-      const x = (time * 18 + i * 220) % (w + 160) - 80;
-      ctx.beginPath();
-      ctx.ellipse(x, 48 + i * 14, 46, 16, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = "#3E8E3A";
-    ctx.beginPath();
-    ctx.ellipse(w * 0.5, h * 0.72, w * 0.42, h * 0.16, 0, 0, Math.PI * 2);
-    ctx.fill();
+  function syncViewport() {
+    const vv = window.visualViewport;
+    const app = document.getElementById("app");
+    if (!app) return;
+    const height = vv ? vv.height : window.innerHeight;
+    const width = vv ? vv.width : window.innerWidth;
+    app.style.height = `${Math.round(height)}px`;
+    app.style.width = `${Math.round(width)}px`;
+    app.style.top = `${Math.round(vv ? vv.offsetTop : 0)}px`;
+    app.style.left = `${Math.round(vv ? vv.offsetLeft : 0)}px`;
   }
   var game = new Game();
+  watchFullscreenExit();
+  syncViewport();
+  window.addEventListener("resize", syncViewport);
+  window.visualViewport?.addEventListener("resize", syncViewport);
+  window.visualViewport?.addEventListener("scroll", syncViewport);
   game.boot();
   if (!globalThis.OVALIS_TEST && location.protocol !== "file:" && "serviceWorker" in navigator) {
     window.addEventListener("load", () => {
@@ -5451,6 +5709,44 @@ button:focus-visible, input:focus-visible {
       game.forceEncounter = false;
       const foe2 = createCreature(species, level);
       game.startWild(foe2);
+    },
+    async debugFight(kind) {
+      if (!game.state) {
+        game.state = freshState({
+          name: "Lino",
+          look: "garcon",
+          skin: 1,
+          hairStyle: "court",
+          hairColor: 0,
+          eyeColor: 0,
+          clothes: "sweat",
+          accessory: "lunettes"
+        }, game.menuSettings);
+        game.state.flags.introDone = true;
+        game.state.flags.gotStarter = "nimbleu";
+        receiveCreature(game.state, createCreature("nimbleu", 5));
+        receiveCreature(game.state, createCreature("solarix", 5));
+        game.world.enter("sentier", 8, 10, "down");
+        game.mode = "world";
+        game.ui.replaceChildren();
+      }
+      if (game.state.party.length < 2) receiveCreature(game.state, createCreature("solarix", 5));
+      healParty(game.state);
+      if (kind === "duo") {
+        return runDuo(game, [game.state.party[0], game.state.party[1]], [
+          createCreature("piquorin", 5),
+          createCreature("mouettine", 5)
+        ]);
+      }
+      if (kind === "raid") {
+        return game.startTrainer({
+          id: `shot-raid-${Date.now()}`,
+          name: "La b\xEAte",
+          reward: 1,
+          party: [{ species: "rocadon", level: 8 }]
+        }, { giant: true });
+      }
+      return game.startWild(createCreature("piquorin", 5));
     },
     grant(species, level = 4) {
       receiveCreature(game.state, createCreature(species, level));

@@ -7,6 +7,7 @@ import { calcDamage } from "../core/formulas.js";
 import { creatureName, statsOf } from "../core/state.js";
 import { drawCreature } from "../render/creature.js";
 import { el, fitCanvas } from "../ui.js";
+import { layoutBattle } from "../render/battle-layout.js";
 
 function living(list) {
   return list.some((c) => c.currentHp > 0);
@@ -44,7 +45,7 @@ function paint(canvas, creature, side) {
   if (!creature) return;
   drawCreature(ctx, creature.species, {
     x: w / 2,
-    y: h * 0.92,
+    y: h * 0.99,
     size: Math.min(w, h) * 0.96,
     side,
     fainted: creature.currentHp <= 0,
@@ -65,6 +66,7 @@ export async function runDuo(game, allies, foes) {
   root.append(field, panel);
   game.ui.append(root);
   const redraw = () => {
+    layoutBattle(root);
     paint(slots.mineA, allies[0], "back");
     paint(slots.mineB, allies[1], "back");
     paint(slots.foeA, foes[0], "front");
@@ -84,7 +86,7 @@ export async function runDuo(game, allies, foes) {
         const def = getMove(m.id);
         return { id: m.id, label: def.name, detail: `${m.pp} PP` };
       });
-      const moveId = await game.menu(`Que doit faire ${creatureName(actor)} ?`, choices, { host: panel, cancel: false });
+      const moveId = await game.menu(`Que doit faire ${creatureName(actor)} ?`, choices, { host: panel, cancel: false, columns: 2, listClass: "battle-cmds" });
       const chosen = actor.moves.find((m) => m.id === moveId) || actor.moves[0];
       const hit = strike({ ...actor, moves: [chosen, ...actor.moves] }, target);
       await game.say(null, `${creatureName(actor)} utilise ${hit.name}. ${hit.phrase || ""}`.trim());

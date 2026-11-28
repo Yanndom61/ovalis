@@ -7,12 +7,15 @@ import { loadSave, loadSettings, saveSettings, writeSave } from "./core/save.js"
 import { rollEncounterTable } from "./core/encounters.js";
 import { World } from "./scenes/world.js";
 import { runBattle, drawBattle } from "./scenes/battle.js";
+import { runDuo } from "./scenes/duo.js";
 import {
   showTitle, showCreate, chooseStarter, openPause, openStorage, talkTo,
 } from "./scenes/menus.js";
 import { el, fitCanvas, toast } from "./ui.js";
 import { drawCreature } from "./render/creature.js";
 import { drawBattleBg, loadAllAssets } from "./render/sprites.js";
+import { layoutBattle } from "./render/battle-layout.js";
+import { watchFullscreenExit } from "./core/fullscreen.js";
 import { essaiIntro, noteStep } from "./demo.js";
 import { setHour } from "./core/clock.js";
 import { STARTERS } from "./data/creatures.js";
@@ -491,19 +494,19 @@ class Game {
   render() {
     const { ctx, w, h } = fitCanvas(this.view);
     if (this.mode === "battle") {
-      drawBattleBg(ctx, w, h, this.world.map?.id);
+      drawBattleBg(ctx, w, h);
+      const battleRoot = this.ui.querySelector(".battle-ui");
+      if (battleRoot) layoutBattle(battleRoot);
       if (this.battle?.paint) this.battle.paint();
       else if (this.battle) drawBattle(this.battle);
     } else if (this.mode === "world" && this.world.map) {
       this.world.render(ctx, w, h);
-    } else if (this.mode === "create") {
-      drawArena(ctx, w, h, this.time);
     } else {
-      drawArena(ctx, w, h, this.time);
-      STARTERS.forEach((id, i) => {
-        const x = w * (0.22 + i * 0.28);
+      drawBattleBg(ctx, w, h);
+      if (this.mode !== "create") STARTERS.forEach((id, i) => {
+        const x = w * 0.46 * (0.2 + i * 0.3);
         drawCreature(ctx, id, {
-          x, y: h * 0.78, size: Math.min(180, h * 0.42),
+          x, y: h * 0.86, size: Math.min(150, h * 0.34),
           gender: i === 2 ? "herm" : i === 1 ? "male" : "female",
           bob: Math.sin(this.time * 2.4 + i) * 6,
           eyeOpen: (this.time + i) % 4 < 0.12 ? 0.2 : 1,
@@ -560,27 +563,24 @@ function cleanText(value) {
   return t.slice(0, 12);
 }
 
-function drawArena(ctx, w, h, time) {
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#8FD0FF");
-  sky.addColorStop(0.45, "#B7E3A1");
-  sky.addColorStop(1, "#67A84A");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "rgba(255,255,255,0.35)";
-  for (let i = 0; i < 4; i++) {
-    const x = ((time * 18 + i * 220) % (w + 160)) - 80;
-    ctx.beginPath();
-    ctx.ellipse(x, 48 + i * 14, 46, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = "#3E8E3A";
-  ctx.beginPath();
-  ctx.ellipse(w * 0.5, h * 0.72, w * 0.42, h * 0.16, 0, 0, Math.PI * 2);
-  ctx.fill();
+function syncViewport() {
+  const vv = window.visualViewport;
+  const app = document.getElementById("app");
+  if (!app) return;
+  const height = vv ? vv.height : window.innerHeight;
+  const width = vv ? vv.width : window.innerWidth;
+  app.style.height = `${Math.round(height)}px`;
+  app.style.width = `${Math.round(width)}px`;
+  app.style.top = `${Math.round(vv ? vv.offsetTop : 0)}px`;
+  app.style.left = `${Math.round(vv ? vv.offsetLeft : 0)}px`;
 }
 
 const game = new Game();
+watchFullscreenExit();
+syncViewport();
+window.addEventListener("resize", syncViewport);
+window.visualViewport?.addEventListener("resize", syncViewport);
+window.visualViewport?.addEventListener("scroll", syncViewport);
 game.boot();
 
 if (!globalThis.OVALIS_TEST && location.protocol !== "file:" && "serviceWorker" in navigator) {
@@ -608,6 +608,38 @@ window.__ovalis = {
     game.forceEncounter = false;
     const foe = createCreature(species, level);
     game.startWild(foe);
+  },
+  async debugFight(kind) {
+    if (!game.state) {
+      game.state = freshState({
+        name: "Lino", look: "garcon", skin: 1, hairStyle: "court", hairColor: 0, eyeColor: 0,
+        clothes: "sweat", accessory: "lunettes",
+      }, game.menuSettings);
+      game.state.flags.introDone = true;
+      game.state.flags.gotStarter = "nimbleu";
+      receiveCreature(game.state, createCreature("nimbleu", 5));
+      receiveCreature(game.state, createCreature("solarix", 5));
+      game.world.enter("sentier", 8, 10, "down");
+      game.mode = "world";
+      game.ui.replaceChildren();
+    }
+    if (game.state.party.length < 2) receiveCreature(game.state, createCreature("solarix", 5));
+    healParty(game.state);
+    if (kind === "duo") {
+      return runDuo(game, [game.state.party[0], game.state.party[1]], [
+        createCreature("piquorin", 5),
+        createCreature("mouettine", 5),
+      ]);
+    }
+    if (kind === "raid") {
+      return game.startTrainer({
+        id: `shot-raid-${Date.now()}`,
+        name: "La bête",
+        reward: 1,
+        party: [{ species: "rocadon", level: 8 }],
+      }, { giant: true });
+    }
+    return game.startWild(createCreature("piquorin", 5));
   },
   grant(species, level = 4) {
     receiveCreature(game.state, createCreature(species, level));

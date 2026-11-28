@@ -12,6 +12,7 @@ import {
 } from "../core/state.js";
 import { xpToNext } from "../core/formulas.js";
 import { exportSave, loadSave, pickSaveFile, writeSave, SAVE_KEY } from "../core/save.js";
+import { enterFullscreen, fillFullscreen, toggleFullscreen } from "../core/fullscreen.js";
 import { getMap } from "../data/maps.js";
 
 const BATTLE_SPEEDS = [1, 2, 3, 0];
@@ -25,6 +26,7 @@ export function showTitle(game) {
   return new Promise((resolve) => {
     const save = loadSave();
     const root = el("div", "screen title-screen");
+    root.append(el("p", "version-tag", "v5"));
     const box = el("div", "title-box");
     box.append(el("p", "eyebrow", globalThis.OVALIS_TEST ? "Essai : une aventure courte" : "Le continent des compagnons"));
     box.append(el("h1", "logo", "Ovalis"));
@@ -44,6 +46,10 @@ export function showTitle(game) {
     settings.type = "button";
     settings.addEventListener("click", () => openSettings(game));
     list.append(settings);
+    const full = el("button", "choice", "Plein écran");
+    full.type = "button";
+    full.addEventListener("click", () => enterFullscreen());
+    list.append(full);
     box.append(list);
     const help = el("p", "help");
     help.append("Pouce gauche : marcher. A confirme. B ouvre le menu.");
@@ -297,6 +303,7 @@ export async function openPause(game) {
     { id: "dex", label: "Bestiaire" },
     { id: "card", label: "Carte de dresseur" },
     { id: "settings", label: "Réglages" },
+    { id: "full", fill: fillFullscreen },
     { id: "save", label: "Enregistrer maintenant" },
     { id: "title", label: "Retour à l'écran titre" },
     { id: "close", label: "Fermer" },
@@ -306,6 +313,7 @@ export async function openPause(game) {
   else if (pick === "dex") await openDex(game);
   else if (pick === "card") await openCard(game);
   else if (pick === "settings") await openSettings(game);
+  else if (pick === "full") await toggleFullscreen();
   else if (pick === "save") {
     game.save();
     await game.say(null, "C'est enregistré sur cet appareil.");
@@ -571,6 +579,7 @@ export async function openSettings(game) {
       { id: "cb", label: `Repères de couleurs : ${s.colorblind ? "oui" : "non"}` },
       { id: "bspeed", label: `Animations de combat : ${BATTLE_SPEED_LABEL[s.battleSpeed ?? 1]}` },
       { id: "buttons", label: "Déplacer et agrandir les boutons A et B" },
+      { id: "full", fill: fillFullscreen },
       { id: "export", label: "Copier la sauvegarde dans un fichier" },
       { id: "import", label: "Lire un fichier de sauvegarde" },
       { id: "wipe", label: "Effacer la partie sur cet appareil" },
@@ -591,6 +600,7 @@ export async function openSettings(game) {
     else if (pick === "cb") s.colorblind = !s.colorblind;
     else if (pick === "bspeed") s.battleSpeed = cycle(BATTLE_SPEEDS, s.battleSpeed ?? 1);
     else if (pick === "buttons") await placeButtons(game);
+    else if (pick === "full") await toggleFullscreen();
     else if (pick === "export") {
       if (!game.state && !loadSave()) {
         await game.say(null, "Aucune partie à copier pour l'instant.");
