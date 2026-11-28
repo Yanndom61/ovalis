@@ -26,11 +26,10 @@ export function showTitle(game) {
   return new Promise((resolve) => {
     const save = loadSave();
     const root = el("div", "screen title-screen");
-    root.append(el("p", "version-tag", "v5"));
-    const box = el("div", "title-box");
-    box.append(el("p", "eyebrow", globalThis.OVALIS_TEST ? "Essai : une aventure courte" : "Le continent des compagnons"));
-    box.append(el("h1", "logo", "Ovalis"));
-    box.append(el("p", "lead", "Tu te fais des amis créatures, et tu pars à l'aventure."));
+    root.append(el("p", "version-tag", "v6"));
+    root.append(el("h1", "logo title-logo", "Ovalis"));
+    root.append(el("p", "press-a", "Appuie sur A"));
+    const box = el("div", "title-menu");
     const list = el("div", "menu-list");
     const add = (label, id, disabled, detail) => {
       const btn = el("button", "choice", label);
@@ -51,9 +50,6 @@ export function showTitle(game) {
     full.addEventListener("click", () => enterFullscreen());
     list.append(full);
     box.append(list);
-    const help = el("p", "help");
-    help.append("Pouce gauche : marcher. A confirme. B ouvre le menu.");
-    box.append(help);
     root.append(box);
     game.ui.append(root);
   });
@@ -72,9 +68,15 @@ export function showCreate(game) {
     root.append(preview, stage);
     game.ui.append(root);
     const stop = game.watch(preview, (ctx, w, h, time) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(20, 40, 20, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(w / 2, h * 0.78, w * 0.18, h * 0.05, 0, 0, Math.PI * 2);
+      ctx.fill();
       const look = heroAppearance(hero, "down");
       look.frame = time * 2;
-      drawPerson(ctx, look, w / 2, h * 0.86, Math.min(w, h) / 70);
+      look.pixelHeight = Math.round(h * 0.62);
+      drawPerson(ctx, look, w / 2, h * 0.8);
     });
     let step = 0;
     const renderers = [stepName, stepLook, stepBody, stepColors, stepClothes, stepAccessory, stepDone];

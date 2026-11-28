@@ -269,16 +269,6 @@ export class World {
         draw: () => drawProp(ctx, prop, cam, TILE),
       });
     }
-    for (let ty = 0; ty < this.map.h; ty++) {
-      for (let tx = 0; tx < this.map.w; tx++) {
-        if (this.map.tiles[ty][tx] !== "#") continue;
-        const tree = { sprite: "tree", x: tx - 0.45, y: ty, w: 1.9, h: 1 };
-        sprites.push({
-          y: (ty + 1) * TILE,
-          draw: () => drawProp(ctx, tree, cam, TILE),
-        });
-      }
-    }
     sprites.sort((a, b) => a.y - b.y);
     for (const s of sprites) s.draw();
   }

@@ -228,7 +228,68 @@ input {
   border-radius: 8px;
   padding: 2px 8px;
 }
-.title-screen { justify-content: flex-end; align-items: center; }
+.title-screen { justify-content: flex-end; align-items: center; background: transparent; }
+.title-logo {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 4.4em;
+  margin: 0;
+  z-index: 3;
+  text-shadow: 0 4px 0 #5a3a10;
+}
+.press-a {
+  position: absolute;
+  top: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.3em;
+  color: #fff6e8;
+  -webkit-text-stroke: 1px #1b140c;
+  paint-order: stroke fill;
+  animation: press-blink 1s steps(1) infinite;
+}
+@keyframes press-blink { 50% { opacity: 0; } }
+.title-menu {
+  position: absolute;
+  right: 156px;
+  top: 150px;
+  width: min(280px, 34%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+.title-menu .choice {
+  border-radius: 16px;
+  background: rgba(255, 246, 232, 0.94);
+  margin: 0;
+}
+.create-screen { background: transparent; align-items: stretch; }
+.create-stage {
+  margin: 16px 16px 16px auto;
+  width: min(440px, 46%);
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 12px 14px;
+  background: rgba(255, 246, 232, 0.94);
+  border: 4px solid #1b140c;
+  border-radius: 18px;
+  z-index: 2;
+}
+.preview {
+  position: absolute;
+  left: 2%;
+  top: 8%;
+  width: 46%;
+  height: 84%;
+  background: transparent;
+  z-index: 1;
+}
 .fs-prompt {
   position: fixed;
   z-index: 8;
@@ -283,15 +344,7 @@ h2, h3 { margin: 0.2em 0 0.4em; line-height: 1.2; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .row-actions .choice { width: auto; flex: 1; text-align: center; }
 
-.create-screen {
-  display: grid;
-  grid-template-columns: minmax(180px, 34%) 1fr;
-  grid-template-rows: 1fr;
-  gap: 12px;
-  padding-right: 16px;
-}
-.preview { width: 100%; height: 100%; min-height: 220px; background: transparent; }
-.create-stage { padding: 12px 14px; overflow: auto; }
+.create-screen { background: transparent; }
 .step { font-weight: 700; color: #8a3e12; }
 
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }

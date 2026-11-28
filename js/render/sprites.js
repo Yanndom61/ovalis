@@ -29,10 +29,25 @@ const PROPS = ["house-red", "house-blue", "house-lab", "fountain", "tree", "plan
 
 const TILE_SRC = 16;
 const TILES = {
-  grass: 0, grass2: 1, path: 2, tall: 4, flowers: 5, water: 6, water2: 7,
-  floor: 8, floor2: 9, wall: 10, window: 11, table: 12, shelf: 13, door: 14,
-  bed: 15, fence: 16, fencePost: 17, sign: 18, roofRed: 19, roofBlue: 20,
+  grass: 0, grass2: 1,
+  path: 2, pathN: 3, pathE: 4, pathS: 5, pathW: 6,
+  pathNE: 7, pathNW: 8, pathSE: 9, pathSW: 10, pathNS: 11, pathEW: 12,
+  tall: 13, flowers: 14, fence: 15, fencePost: 16, fenceV: 17,
+  treeTL: 18, treeTR: 19, treeBL: 20, treeBR: 21,
+  water: 22, water2: 23,
+  shoreN: 24, shoreE: 25, shoreS: 26, shoreW: 27,
+  shoreNE: 28, shoreNW: 29, shoreSE: 30, shoreSW: 31,
+  dock: 32, soil: 33,
+  roofRed: 34, roofRedL: 35, roofRedR: 36,
+  roofBlue: 37, roofBlueL: 38, roofBlueR: 39,
+  roofTeal: 40, roofTealL: 41, roofTealR: 42,
+  roofGreen: 43, roofGreenL: 44, roofGreenR: 45,
+  wall: 46, window: 47, windowCross: 48, door: 49, doorBlue: 50, sign: 51,
+  fountain: 52, fountainMid: 53,
+  floor: 54, floor2: 55, inWall: 56, inWindow: 57, machine: 58, shelf: 59, table: 60, bed: 61,
+  caveFloor: 62, caveWall: 63, grave: 64,
 };
+const ROOF = { r: TILES.roofRed, R: TILES.roofBlue, Q: TILES.roofTeal, G: TILES.roofGreen };
 
 export async function loadAllAssets() {
   const paths = ["./assets/tiles/tileset.png"];
@@ -62,27 +77,90 @@ function blit(ctx, img, dx, dy, dw, dh, sx = 0, sy = 0, sw = img?.width, sh = im
   ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 }
 
-function tileIndex(code, x, y, now = 0, indoors = false) {
+function at(map, x, y) {
+  if (!map || y < 0 || x < 0 || y >= map.h || x >= map.w) return "#";
+  return map.tiles[y][x];
+}
+
+function isPath(code) {
+  return code === "p" || code === "d" || code === "D" || code === "x" || code === "s";
+}
+
+function isWater(code) {
+  return code === "w";
+}
+
+function edgeTile(openN, openE, openS, openW, center, n, e, s, w, ne, nw, se, sw, ns, ew) {
+  if (openN && openE && openS && openW) return center;
+  if (!openN && openE && openS && openW) return n;
+  if (openN && !openE && openS && openW) return e;
+  if (openN && openE && !openS && openW) return s;
+  if (openN && openE && openS && !openW) return w;
+  if (!openN && !openE && openS && openW) return ne;
+  if (!openN && openE && openS && !openW) return nw;
+  if (openN && !openE && !openS && openW) return se;
+  if (openN && openE && !openS && !openW) return sw;
+  if (!openN && openE && !openS && openW) return ns;
+  if (openN && !openE && openS && !openW) return ew;
+  return center;
+}
+
+function tileIndex(map, x, y, now = 0) {
+  const code = at(map, x, y);
+  const indoors = !!map.indoors;
   const h = (x * 3 + y) % 2;
+  if (code === "p") {
+    return edgeTile(
+      isPath(at(map, x, y - 1)), isPath(at(map, x + 1, y)), isPath(at(map, x, y + 1)), isPath(at(map, x - 1, y)),
+      TILES.path, TILES.pathN, TILES.pathE, TILES.pathS, TILES.pathW,
+      TILES.pathNE, TILES.pathNW, TILES.pathSE, TILES.pathSW, TILES.pathNS, TILES.pathEW,
+    );
+  }
+  if (code === "w") {
+    const frame = Math.floor(now * 2) % 2 ? TILES.water2 : TILES.water;
+    const shaped = edgeTile(
+      isWater(at(map, x, y - 1)) || at(map, x, y - 1) === "F",
+      isWater(at(map, x + 1, y)) || at(map, x + 1, y) === "F",
+      isWater(at(map, x, y + 1)) || at(map, x, y + 1) === "F",
+      isWater(at(map, x - 1, y)) || at(map, x - 1, y) === "F",
+      frame, TILES.shoreN, TILES.shoreE, TILES.shoreS, TILES.shoreW,
+      TILES.shoreNE, TILES.shoreNW, TILES.shoreSE, TILES.shoreSW, frame, frame,
+    );
+    return shaped;
+  }
+  if (ROOF[code]) {
+    const base = ROOF[code];
+    const left = at(map, x - 1, y) === code;
+    const right = at(map, x + 1, y) === code;
+    if (!left && right) return base + 1;
+    if (left && !right) return base + 2;
+    return base;
+  }
   switch (code) {
     case ",": return TILES.flowers;
-    case "p": return TILES.path;
     case "t": return TILES.tall;
-    case "w": return Math.floor(now * 2) % 2 ? TILES.water2 : TILES.water;
     case "=": return h ? TILES.fencePost : TILES.fence;
+    case "|": return TILES.fenceV;
     case "s": return TILES.sign;
-    case "n": return TILES.window;
+    case "n": return indoors ? TILES.inWindow : TILES.window;
+    case "H": return TILES.windowCross;
     case "d": return TILES.door;
+    case "D": return TILES.doorBlue;
     case "c": return TILES.table;
-    case "k": return TILES.shelf;
+    case "k": return TILES.machine;
+    case "h": return TILES.shelf;
     case "m": return TILES.bed;
     case "f": return h ? TILES.floor2 : TILES.floor;
     case "b":
-    case "L": return indoors ? TILES.wall : TILES.wall;
-    case "r": return TILES.roofRed;
-    case "R": return TILES.roofBlue;
-    case "#":
-    case "o": return indoors ? TILES.floor : (h ? TILES.grass2 : TILES.grass);
+    case "L": return indoors ? TILES.inWall : TILES.wall;
+    case "o": return TILES.fountain;
+    case "F": return TILES.fountainMid;
+    case "u": return TILES.soil;
+    case "x": return TILES.dock;
+    case "v": return TILES.caveFloor;
+    case "V": return TILES.caveWall;
+    case "z": return TILES.grave;
+    case "#": return h ? TILES.grass2 : TILES.grass;
     default: return indoors ? (h ? TILES.floor2 : TILES.floor) : (h ? TILES.grass2 : TILES.grass);
   }
 }
@@ -100,8 +178,19 @@ export function drawWorld(ctx, map, cam, viewW, viewH, tileSize, now) {
   ctx.fillRect(0, 0, viewW, viewH);
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
-      const index = tileIndex(map.tiles[y][x], x, y, now, map.indoors);
+      const index = tileIndex(map, x, y, now);
       blit(ctx, sheet, x * tileSize - cam.x, y * tileSize - cam.y, tileSize, tileSize, index * TILE_SRC, 0, TILE_SRC, TILE_SRC);
+    }
+  }
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (map.tiles[y][x] !== "#" || (x + y) % 2 !== 0) continue;
+      const dx = x * tileSize - cam.x - tileSize * 0.5;
+      const dy = y * tileSize - cam.y - tileSize;
+      blit(ctx, sheet, dx, dy, tileSize, tileSize, TILES.treeTL * TILE_SRC, 0, TILE_SRC, TILE_SRC);
+      blit(ctx, sheet, dx + tileSize, dy, tileSize, tileSize, TILES.treeTR * TILE_SRC, 0, TILE_SRC, TILE_SRC);
+      blit(ctx, sheet, dx, dy + tileSize, tileSize, tileSize, TILES.treeBL * TILE_SRC, 0, TILE_SRC, TILE_SRC);
+      blit(ctx, sheet, dx + tileSize, dy + tileSize, tileSize, tileSize, TILES.treeBR * TILE_SRC, 0, TILE_SRC, TILE_SRC);
     }
   }
   if (band === "evening" && !map.indoors) {
@@ -115,6 +204,18 @@ export function drawWorld(ctx, map, cam, viewW, viewH, tileSize, now) {
       const fx = (i * 83 + Math.floor(now * 18)) % Math.max(1, viewW);
       const fy = (i * 47 + Math.floor(now * 11)) % Math.max(1, viewH);
       ctx.fillRect(fx, fy, 2, 2);
+    }
+  }
+  if (map.weather === "rain" && !map.indoors) {
+    ctx.strokeStyle = "rgba(190, 220, 255, 0.45)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 40; i++) {
+      const fx = (i * 67 + Math.floor(now * 90)) % Math.max(1, viewW + 20) - 10;
+      const fy = (i * 41 + Math.floor(now * 140)) % Math.max(1, viewH + 20) - 10;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx - 4, fy + 10);
+      ctx.stroke();
     }
   }
   return true;
@@ -217,7 +318,7 @@ export function drawPersonSprite(ctx, person, x, y) {
     skin: person.skin || "#e8b48a",
     eye: person.eyes || "#2f5f8a",
   });
-  const h = person.pixelHeight || 46;
+  const h = person.pixelHeight || (base.height <= 32 ? base.height * 3 : base.height);
   const w = Math.round(base.width * (h / base.height));
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 6), w, h);

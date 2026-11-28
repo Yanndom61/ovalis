@@ -1,7 +1,7 @@
 import { hash2 } from "../core/util.js";
 import { drawProp, drawWorld as drawPixelWorld } from "./sprites.js";
 
-export const TILE = 32;
+export const TILE = 48;
 
 export function drawMap(ctx, map, cam, time) {
   const viewW = ctx.canvas.clientWidth || 800;

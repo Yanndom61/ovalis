@@ -11,7 +11,7 @@
 
 import { SPECIES } from "./creatures.js";
 
-export const SOLID = new Set(["#", "r", "R", "b", "L", "n", "w", "c", "s", "k", "m", "o", "="]);
+export const SOLID = new Set(["#", "r", "R", "Q", "G", "b", "L", "n", "H", "w", "c", "s", "k", "h", "m", "o", "F", "V", "z", "="]);
 
 function grid(w, h, fill) {
   return Array.from({ length: h }, () => Array.from({ length: w }, () => fill));
@@ -43,32 +43,92 @@ function border(g, ch) {
 const person = (look, hairStyle, hair, skin, eyes, outfit, cast) =>
   ({ look, hairStyle, hair, skin, eyes, outfit, cast });
 
+function thickTrees(g) {
+  const h = g.length;
+  const w = g[0].length;
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      if (x > 1 && y > 1 && x < w - 2 && y < h - 2) continue;
+      g[y][x] = g[y][Math.min(w - 1, x + 1)] = "#";
+      g[Math.min(h - 1, y + 1)][x] = g[Math.min(h - 1, y + 1)][Math.min(w - 1, x + 1)] = "#";
+    }
+  }
+}
+
+function house(g, x, y, w, roof, door, cross = false) {
+  for (let i = 0; i < w; i++) {
+    g[y][x + i] = roof;
+    g[y + 1][x + i] = roof;
+    g[y + 2][x + i] = "b";
+    g[y + 3][x + i] = "b";
+  }
+  if (w >= 4) {
+    g[y + 2][x + 1] = cross ? "H" : "n";
+    g[y + 2][x + w - 2] = "n";
+  }
+  g[y + 3][x + door] = "d";
+}
+
 function buildValclair() {
-  const g = grid(30, 18, ".");
-  border(g, "#");
-  // Maison rouge, relais bleu, laboratoire. Les portes sont des cases praticables.
-  rect(g, 2, 1, 6, 4, "r");
-  g[4][4] = "p";
-  rect(g, 10, 1, 6, 4, "R");
-  g[4][12] = "p";
-  rect(g, 18, 1, 10, 4, "L");
-  g[4][22] = "p";
-  hline(g, 2, 27, 5, "p");
-  hline(g, 2, 27, 6, "p");
-  rect(g, 6, 7, 17, 5, "p");
-  rect(g, 16, 8, 3, 3, "o");
-  vline(g, 12, 12, 17, "p");
-  rect(g, 24, 9, 4, 6, "t");
-  g[8][3] = ",";
+  const g = grid(36, 28, ".");
+  thickTrees(g);
+  hline(g, 4, 32, 7, "p");
+  rect(g, 8, 8, 16, 4, "p");
+  vline(g, 12, 8, 26, "p");
+  hline(g, 4, 12, 14, "p");
+  hline(g, 12, 30, 15, "p");
+  vline(g, 5, 14, 22, "p");
+  vline(g, 29, 7, 22, "p");
+  house(g, 4, 3, 5, "Q", 2);
+  house(g, 11, 3, 5, "r", 2, true);
+  for (let i = 0; i < 8; i++) {
+    g[2][18 + i] = "G";
+    g[3][18 + i] = "G";
+    g[4][18 + i] = "b";
+    g[5][18 + i] = "b";
+  }
+  g[4][20] = "n";
+  g[4][23] = "n";
+  g[5][21] = "D";
+  house(g, 27, 3, 5, "R", 2);
+  house(g, 4, 10, 4, "R", 1);
+  house(g, 3, 18, 5, "r", 2);
+  house(g, 27, 11, 5, "r", 2);
+  house(g, 28, 19, 4, "r", 1);
+  rect(g, 15, 12, 3, 3, "o");
+  g[13][16] = "F";
+  for (let x = 15; x <= 18; x++) {
+    g[11][x] = "=";
+    g[16][x] = "=";
+  }
+  g[12][15] = "=";
+  g[14][15] = "=";
+  g[12][18] = "=";
+  g[14][18] = "=";
+  g[10][16] = ",";
+  g[10][17] = ",";
+  g[17][16] = ",";
+  g[17][17] = ",";
+  rect(g, 23, 12, 4, 3, "w");
+  g[13][22] = "x";
+  rect(g, 8, 19, 4, 2, "u");
+  rect(g, 31, 16, 3, 3, "t");
   g[8][8] = ",";
-  g[12][8] = ",";
-  g[12][20] = ",";
-  g[14][18] = ",";
-  rect(g, 2, 12, 3, 1, "c");
-  g[13][3] = "p";
-  g[5][7] = "s";
-  g[5][26] = "s";
-  g[15][13] = "s";
+  g[8][22] = ",";
+  g[10][10] = ",";
+  g[26][26] = g[26][27] = g[27][26] = g[27][27] = "#";
+  g[8][30] = g[8][31] = g[9][30] = g[9][31] = "#";
+  g[26][12] = "p";
+  g[27][12] = "p";
+  g[7][6] = "p";
+  g[6][21] = "p";
+  g[14][5] = "p";
+  g[15][29] = "p";
+  g[22][5] = "p";
+  g[23][29] = "p";
+  g[7][8] = "s";
+  g[7][24] = "s";
+  g[24][13] = "s";
 
   return {
     id: "valclair",
@@ -84,32 +144,25 @@ function buildValclair() {
         { species: "petaline", min: 2, max: 3, weight: 18 },
       ],
     },
-    props: [
-      { sprite: "house-red", x: 2, y: 1, w: 6, h: 4 },
-      { sprite: "house-blue", x: 10, y: 1, w: 6, h: 4 },
-      { sprite: "house-lab", x: 18, y: 1, w: 10, h: 4 },
-      { sprite: "fountain", x: 15.3, y: 7.2, w: 4.4, h: 4 },
-      { sprite: "planter", x: 7.2, y: 7.3, w: 1.4, h: 1.1 },
-      { sprite: "planter", x: 20.4, y: 7.3, w: 1.4, h: 1.1 },
-    ],
+    props: [],
     warps: [
-      { x: 22, y: 4, to: "lab", tx: 7, ty: 7, dir: "up" },
-      { x: 12, y: 4, to: "relais", tx: 7, ty: 7, dir: "up" },
-      { x: 3, y: 13, to: "echoppe", tx: 7, ty: 7, dir: "up" },
-      { x: 4, y: 4, to: "maison", tx: 7, ty: 7, dir: "up" },
-      { x: 12, y: 17, to: "sentier", tx: 8, ty: 1, dir: "down" },
+      { x: 21, y: 5, to: "lab", tx: 7, ty: 7, dir: "up" },
+      { x: 13, y: 6, to: "relais", tx: 7, ty: 7, dir: "up" },
+      { x: 29, y: 6, to: "echoppe", tx: 7, ty: 7, dir: "up" },
+      { x: 5, y: 21, to: "maison", tx: 7, ty: 7, dir: "up" },
+      { x: 12, y: 27, to: "sentier", tx: 8, ty: 1, dir: "down" },
     ],
     signs: [
-      { x: 7, y: 5, text: "Maison. Tu peux y revenir te reposer." },
-      { x: 26, y: 5, text: "Laboratoire Astralis. Ici, on étudie les compagnons d'Ovalis." },
-      { x: 13, y: 15, text: "Sentier des Roseaux. Portbrume est tout au sud." },
+      { x: 8, y: 7, text: "Relais Vital. On y soigne les compagnons. Ce n'est pas un centre Pokémon." },
+      { x: 24, y: 7, text: "Laboratoire Astralis. Ici, on étudie les compagnons d'Ovalis." },
+      { x: 13, y: 24, text: "Sentier des Roseaux. Portbrume est tout au sud." },
     ],
     interactables: [],
     npcs: [
       {
         id: "lina",
         name: "Lina",
-        x: 8, y: 9, dir: "down",
+        x: 10, y: 9, dir: "down",
         sprite: person("fille", "long", "#C4473A", "#E8B48A", "#2F5F8A", "jupe"),
         lines: [
           "Les herbes hautes bougent toutes seules. Quelqu'un s'y cache.",
@@ -142,7 +195,8 @@ function buildLab() {
   g[3][14] = "n";
   rect(g, 4, 3, 7, 1, "c");
   g[5][12] = "k";
-  g[2][2] = "k";
+  g[2][2] = "h";
+  g[2][12] = "h";
   g[9][7] = "d";
   return {
     id: "lab",
@@ -151,7 +205,7 @@ function buildLab() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 22, ty: 5, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 21, ty: 6, dir: "down" }],
     signs: [],
     interactables: [
       {
@@ -202,7 +256,7 @@ function buildRelais() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 12, ty: 5, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 13, ty: 7, dir: "down" }],
     signs: [],
     interactables: [
       {
@@ -238,7 +292,7 @@ function buildShop() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 3, ty: 14, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 29, ty: 7, dir: "down" }],
     signs: [],
     interactables: [],
     npcs: [
@@ -268,7 +322,7 @@ function buildHouse() {
     indoors: true,
     tiles: g.map((r) => r.join("")),
     encounters: null,
-    warps: [{ x: 7, y: 9, to: "valclair", tx: 4, ty: 5, dir: "down" }],
+    warps: [{ x: 7, y: 9, to: "valclair", tx: 5, ty: 22, dir: "down" }],
     signs: [],
     interactables: [
       {
@@ -304,6 +358,11 @@ function buildSentier() {
   g[31][8] = "p";
   g[3][9] = "s";
   g[16][6] = "s";
+  g[6][3] = "z";
+  g[14][15] = "V";
+  g[14][16] = "V";
+  g[15][15] = "V";
+  g[15][16] = "V";
   for (let i = 0; i < 6; i++) {
     g[6 + i * 4][1] = "#";
     g[8 + i * 3][15] = "#";
@@ -332,7 +391,7 @@ function buildSentier() {
       ],
     },
     warps: [
-      { x: 8, y: 0, to: "valclair", tx: 12, ty: 16, dir: "up" },
+      { x: 8, y: 0, to: "valclair", tx: 12, ty: 26, dir: "up" },
       { x: 8, y: 31, to: "portbrume", tx: 8, ty: 2, dir: "down" },
     ],
     signs: [
@@ -398,6 +457,7 @@ function buildPortbrume() {
   rect(g, 11, 4, 5, 1, "r");
   g[6][13] = "b";
   rect(g, 13, 10, 4, 4, "w");
+  g[11][12] = "x";
   g[3][9] = "s";
   g[15][8] = "#";
   return {
